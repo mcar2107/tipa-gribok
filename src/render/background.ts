@@ -4,8 +4,8 @@ import { game } from '../game/state.ts';
 import { bevel, blit, box, g, layer, oval, seed } from './canvas.ts';
 import { sparkle } from './sprites.ts';
 
-const themes = [
-  [
+const palettes = {
+  meadow: [
     '#3284f7',
     '#66d7ff',
     '#fffdc3',
@@ -24,7 +24,7 @@ const themes = [
     '#70d635',
     '#39ae40',
   ],
-  [
+  canyon: [
     '#9551c3',
     '#ff9472',
     '#ffe997',
@@ -43,7 +43,7 @@ const themes = [
     '#ffc337',
     '#ee792b',
   ],
-  [
+  castle: [
     '#231953',
     '#5049ad',
     '#f490bc',
@@ -62,8 +62,44 @@ const themes = [
     '#3ddacc',
     '#2288a0',
   ],
-];
-let colors = themes[0],
+};
+const earth = ['#74304a', '#b65233', '#df7940'];
+const themes = {
+  meadow: {
+    seed: 987,
+    sky: 'day',
+    foreground: 'hills',
+    soil: earth,
+    water: {
+      y: 254,
+      fill: '#1292d5',
+      crest: '#24dbe6',
+      foam: '#cefaff',
+      light: '#6fffff',
+    },
+  },
+  canyon: {
+    seed: 988,
+    sky: 'sunset',
+    foreground: 'mills',
+    soil: earth,
+    water: null,
+  },
+  castle: {
+    seed: 989,
+    sky: 'night',
+    foreground: 'towers',
+    soil: ['#392552', '#593873', '#78518e'],
+    water: {
+      y: 263,
+      fill: '#ec4162',
+      crest: '#ff8131',
+      foam: '#fff376',
+      light: '#ffb02e',
+    },
+  },
+};
+let colors = palettes.meadow,
   sky: HTMLCanvasElement,
   far: HTMLCanvasElement,
   near: HTMLCanvasElement,
@@ -155,9 +191,10 @@ const bush = (
 };
 
 export const scenery = () => {
-  colors = themes[game.stage];
+  colors = palettes[game.level.scenery];
+  const theme = themes[game.level.scenery];
   const c = colors,
-    rng = seed(987 + game.stage);
+    rng = seed(theme.seed);
 
   sky = layer(W, H, () => {
     const grad = g.createLinearGradient(0, 0, 0, 221);
@@ -168,7 +205,7 @@ export const scenery = () => {
     g.fillStyle = grad;
     g.fillRect(0, 0, W, H);
 
-    if (game.stage === 2) {
+    if (theme.sky === 'night') {
       for (let i = 0; i < 130; i++) {
         const x = rng() * W,
           y = rng() * 155;
@@ -188,7 +225,7 @@ export const scenery = () => {
       );
     }
 
-    if (game.stage === 1) {
+    if (theme.sky === 'sunset') {
       oval(381, 118, 38, 38, '#fff280');
       for (let i = 0; i < 4; i++) box(340, 127 + i * 7, 82, 1 + i, '#ffbf7b');
     }
@@ -244,9 +281,7 @@ export const scenery = () => {
     box(0, 238, W, 50, c[13]);
   });
   soil = layer(128, 100, () => {
-    const dark = game.stage === 2 ? '#392552' : '#74304a',
-      brown = game.stage === 2 ? '#593873' : '#b65233',
-      light = game.stage === 2 ? '#78518e' : '#df7940';
+    const [dark, brown, light] = theme.soil;
 
     box(0, 0, 128, 100, brown);
 
@@ -310,8 +345,8 @@ export const background = (cam: number) => {
       z
     );
   tile(far, cam * 0.23);
-  if (game.stage) skyline();
-  if (!game.stage) tile(near, cam * 0.5);
+  if (themes[game.level.scenery].foreground === 'hills') tile(near, cam * 0.5);
+  else skyline();
 };
 
 export const flower = (x: number, y: number, h: number, tint: string) => {
@@ -397,29 +432,27 @@ export const sign = (x: number, y: number, dir = 1) => {
 };
 
 export const river = () => {
-  if (game.stage === 1) return;
-  const y = game.stage ? 263 : 254;
+  const { water } = themes[game.level.scenery];
 
-  box(0, y, W, 40, game.stage ? '#ec4162' : '#1292d5');
+  if (!water) return;
+  const { y, fill, crest, foam, light } = water;
+
+  box(0, y, W, 40, fill);
 
   for (let i = 0; i < W + 8; i += 6) {
     const dy = round(2 * sin(i * 0.08 + game.time * 4));
 
-    box(i, y + dy - 4, 6, 10, game.stage ? '#ff8131' : '#24dbe6');
-    box(i, y + dy - 5, 6, 3, game.stage ? '#fff376' : '#cefaff');
+    box(i, y + dy - 4, 6, 10, crest);
+    box(i, y + dy - 5, 6, 3, foam);
     if (i % 24 === 0)
-      box(
-        i + 4 * sin(game.time * 3),
-        y + 10 + 7 * sin(i + game.time),
-        12,
-        2,
-        game.stage ? '#ffb02e' : '#6fffff'
-      );
+      box(i + 4 * sin(game.time * 3), y + 10 + 7 * sin(i + game.time), 12, 2, light);
   }
 };
 
 const skyline = () => {
-  if (game.stage === 1) {
+  const { foreground } = themes[game.level.scenery];
+
+  if (foreground === 'mills') {
     for (let i = 0; i < 4; i++) {
       const x = ((i * 166 + 9000 - round(game.camera * 0.45)) % 664) - 65,
         y = 132 + (i % 3) * 18;
@@ -440,7 +473,7 @@ const skyline = () => {
       oval(x, y, 6, 6, '#84335b');
       oval(x, y, 3, 3, '#ffd780');
     }
-  } else if (game.stage === 2) {
+  } else if (foreground === 'towers') {
     for (let i = 0; i < 7; i++) {
       const x = ((i * 94 + 9212 - round(game.camera * 0.43)) % 658) - 72,
         y = 92 + round(38 * (1 + sin(i * 21)));

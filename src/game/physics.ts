@@ -1,181 +1,166 @@
-import { fx } from '../audio.ts';
-import { clamp, gold, max, min, pal, sin, W } from '../constants.ts';
+import { clamp, min, white } from '../constants.ts';
 
-import { burst, pop } from './effects.ts';
-import { game, resetKeys, save } from './state.ts';
-import type { Ledge } from './types.ts';
+import type { Action, Send, Transitions } from './events.ts';
+import { emit } from './events.ts';
+import { held } from './input.ts';
+import { rules } from './rules.ts';
+import { game } from './state.ts';
 
-const strike = (row: Ledge, x: number) => {
-  const { left: a, right: b, top: y } = row;
-  const index = clamp(Math.floor((x - a) / 24), 0, (b - a) / 24 - 1);
+const { step, player, brick } = rules;
+const { halfWidth, height } = player;
 
-  row.hit = index;
-  row.bump = 0.16;
+export const steer: Action<'tick'> = (send) => {
+  const p = game.player;
+  const move = Number(held('right')) - Number(held('left'));
 
-  if (index !== 1 || row.used) {
-    fx('hit');
+  if (!p.stun) {
+    const acc = (move ? player.acceleration : player.braking) * step;
 
-    return;
+    p.vx += clamp(move * player.speed - p.vx, -acc, acc);
+    if (move) p.face = move;
   }
 
-  row.used = true;
-  fx('bounce');
-  game.prizes.push({ x: a + 36, y: y + 12, base: y, age: 0, kind: row.kind });
-  burst(a + 36, y, gold, 8);
+  p.coyote = p.on ? player.coyote : p.coyote - step;
+  send('jump');
+  game.jumpBuffer -= step;
+  send('release');
 };
 
-export const rewards = (dt: number) => {
-  for (const row of game.ledges) row.bump = max(0, row.bump - dt);
-  game.player.wings = max(0, game.player.wings - dt);
+const jump = () => {
+  const p = game.player;
 
-  for (const prize of game.prizes) {
-    prize.age += dt;
-
-    if (prize.age < 0.52)
-      prize.y = prize.base + 12 - 35 * sin((min(1, prize.age / 0.42) * Math.PI) / 2);
-    else {
-      const dx = game.player.x - prize.x,
-        dy = game.player.y - 11 - prize.y,
-        d = Math.hypot(dx, dy);
-
-      if (d < 13) {
-        prize.got = true;
-        fx('coin');
-        burst(
-          game.player.x,
-          game.player.y - 14,
-          prize.kind === 'shield' ? pal.a : gold,
-          14
-        );
-
-        if (prize.kind === 'shield') {
-          game.player.shield++;
-          pop(game.player.x, game.player.y - 36, 'ЩИТ +1', '#98ffff');
-        } else {
-          game.player.wings = 15;
-          pop(game.player.x, game.player.y - 36, 'СУПЕРПРЫЖОК', gold);
-        }
-      } else {
-        const v = min(1, (440 * dt) / d);
-
-        prize.x += dx * v;
-        prize.y += dy * v;
-      }
-    }
-  }
-
-  game.prizes = game.prizes.filter((r) => {
-    return !r.got;
-  });
+  p.vy = p.wings ? player.wingJump : player.jump;
+  p.on = p.auto = false;
+  p.coyote = game.jumpBuffer = 0;
 };
 
-export const movePlayer = (dt: number) => {
-  const prevY = game.player.y,
-    prevX = game.player.x,
-    hw = 9,
-    h = 23;
+export const movePlayer: Action<'move'> = (send, prevY) => {
+  const p = game.player;
+  const prevX = p.x;
 
-  game.player.x = clamp(game.player.x + game.player.vx * dt, 10, game.worldWidth - 12);
+  p.x = clamp(p.x + p.vx * step, 10, game.worldWidth - 12);
 
-  for (const { left: a, right: b, top: y } of game.ledges) {
-    if (prevY <= y || prevY - h >= y + 24) continue;
-
-    if (prevX + hw <= a && game.player.x + hw > a) {
-      game.player.x = a - hw;
-      game.player.vx = 0;
-    }
-
-    if (prevX - hw >= b && game.player.x - hw < b) {
-      game.player.x = b + hw;
-      game.player.vx = 0;
-    }
+  for (const { left, right, top } of game.ledges) {
+    if (prevY <= top || prevY - height >= top + brick.size) continue;
+    if (prevX + halfWidth <= left && p.x + halfWidth > left)
+      send('wall', left - halfWidth);
+    if (prevX - halfWidth >= right && p.x - halfWidth < right)
+      send('wall', right + halfWidth);
   }
 
-  game.player.vy = game.player.diving
-    ? min(760, game.player.vy + 2900 * dt)
-    : min(540, game.player.vy + 950 * dt);
-  game.player.y += game.player.vy * dt;
-  game.player.on = false;
+  const fall = p.diving ? player.dive : player.fall;
+
+  p.vy = min(fall.terminal, p.vy + fall.gravity * step);
+  p.y += p.vy * step;
+  p.on = false;
+  p.ride = null;
 
   for (const row of game.ledges) {
-    const { left: a, right: b, top: y } = row;
+    const { left, right, top } = row;
 
-    if (game.player.x + hw <= a || game.player.x - hw >= b) continue;
+    if (p.x + halfWidth <= left || p.x - halfWidth >= right) continue;
 
-    if (game.player.vy < 0 && prevY - h >= y + 24 && game.player.y - h <= y + 24) {
-      game.player.y = y + 24 + h;
-      game.player.vy = 0;
-      game.player.auto = false;
-      strike(row, game.player.x);
-    } else if (game.player.vy >= 0 && prevY <= y && game.player.y >= y) {
-      game.player.y = y;
-      game.player.vy = 0;
-      game.player.on = true;
-      game.player.auto = false;
-      game.combo = 0;
-    }
-  }
-
-  for (const [a, b, y] of game.level.land) {
     if (
-      game.player.x >= a - 6 &&
-      game.player.x <= b + 6 &&
-      prevY <= y &&
-      game.player.y >= y &&
-      game.player.vy >= 0
+      p.vy < 0 &&
+      prevY - height >= top + brick.size &&
+      p.y - height <= top + brick.size
     ) {
-      game.player.y = y;
-      game.player.vy = 0;
-      game.player.on = true;
-      game.player.auto = false;
-      game.combo = 0;
-      if (game.player.x >= a + 10 && game.player.x < b - 10)
-        game.checkpoint = [a + min(40, (b - a) / 3), y];
-    }
+      const index = clamp(
+        Math.floor((p.x - left) / brick.size),
+        0,
+        (right - left) / brick.size - 1
+      );
+
+      send('brick', row, index);
+    } else if (p.vy >= 0 && prevY <= top && p.y >= top) send('land', top);
+  }
+
+  for (const ground of game.level.land) {
+    const [a, b, y] = ground;
+
+    if (p.x >= a - 6 && p.x <= b + 6 && prevY <= y && p.y >= y && p.vy >= 0)
+      send('land', y, ground);
   }
 };
 
-export const lose = (fell: boolean) => {
-  game.player.diving = false;
-  if (game.player.inv > 0 && !fell) return;
-  game.shake = 0.2;
+const land: Action<'land'> = (_, y, ground) => {
+  const p = game.player;
+
+  p.y = y;
+  p.vy = 0;
+  p.on = true;
+  p.auto = false;
   game.combo = 0;
-  burst(game.player.x, min(240, game.player.y) - 12, pal.r);
+  if (!ground) return;
+  const [a, b] = ground;
 
-  if (!fell && game.player.shield) {
-    game.player.shield--;
-    game.player.inv = 1.4;
-    pop(game.player.x, game.player.y - 35, 'ЩИТ', '#9bffff');
-    fx('hit');
-
-    return;
-  }
-
-  if (--game.lives === 0) {
-    game.mode = 'lost';
-    fx('fail');
-    save();
-    resetKeys();
-
-    return;
-  }
-
-  fx('hurt');
-  game.player.inv = 1.7;
-  game.player.auto = false;
-
-  if (fell) {
-    game.player.ride = null;
-    [game.player.x, game.player.y] = game.checkpoint;
-    game.player.vx = game.player.vy = 0;
-    game.player.on = true;
-    game.player.stun = 0;
-    game.camera = clamp(game.player.x - 155, 0, game.worldWidth - W);
-  } else {
-    game.player.stun = 0.2;
-    game.player.vx = -game.player.face * 125;
-    game.player.vy = -218;
-    game.player.on = false;
-    game.player.coyote = 0;
-  }
+  if (p.x >= a + 10 && p.x < b - 10) game.checkpoint = [a + min(40, (b - a) / 3), y];
 };
+
+const strike: Action<'brick'> = (send, row, index) => {
+  game.player.y = row.top + brick.size + height;
+  game.player.vy = 0;
+  game.player.auto = false;
+  row.hit = index;
+  row.bump = brick.bump;
+  send('reveal', row, index);
+};
+
+const stopDive = () => {
+  game.player.diving = false;
+};
+
+const dust = (count: number) => {
+  return (send: Send) => {
+    send('burst', game.player.x, game.player.y, white, count);
+  };
+};
+
+export const physics = {
+  jump: [
+    {
+      when: () => {
+        return game.jumpBuffer > 0 && game.player.coyote > 0 && !game.player.stun;
+      },
+      actions: [jump, emit('fx', 'jump'), dust(4)],
+    },
+  ],
+  release: [
+    {
+      when: () => {
+        return game.player.vy < player.shortJump && !game.player.auto && !held('jump');
+      },
+      actions: [
+        () => {
+          game.player.vy = player.shortJump;
+        },
+      ],
+    },
+  ],
+  wall: [
+    {
+      actions: [
+        (_, x) => {
+          game.player.x = x;
+          game.player.vx = 0;
+        },
+      ],
+    },
+  ],
+  brick: [{ actions: [strike] }],
+  land: [{ actions: [land] }],
+  endDive: [
+    {
+      when: () => {
+        return game.player.diving && game.player.on;
+      },
+      actions: [stopDive, dust(6)],
+    },
+    {
+      when: () => {
+        return game.player.diving && game.player.vy < 0;
+      },
+      actions: [stopDive],
+    },
+  ],
+} satisfies Partial<Transitions>;

@@ -1,4 +1,5 @@
 import { gold, ink, round, sin, W, white } from '../constants.ts';
+import { rules } from '../game/rules.ts';
 import { game } from '../game/state.ts';
 
 import { bevel, box, label, oval } from './canvas.ts';
@@ -28,7 +29,7 @@ export const gem = (x: number, y: number) => {
 export const drawCourse = () => {
   for (const s of game.pads) {
     const x = s.x,
-      y = s.y - 12 + round((5 * s.t) / 0.35);
+      y = s.y - rules.spring.height + round((5 * s.t) / rules.spring.cooldown);
 
     bevel(x - 8, y, 16, 13, ink);
     box(x - 5, y, 10, 11, '#ffdfac');
@@ -50,13 +51,13 @@ export const drawCourse = () => {
 
     if (l > game.camera + W + 15 || l + w < game.camera - 15) continue;
 
-    if (r.fragile) {
-      if (r.t >= 0.64) {
+    if (r.kind === 'bridge') {
+      if (r.t >= rules.raft.collapse) {
         if (r.t < 1.15)
           for (let j = 0; j < 4; j++)
             bevel(
               l + 13 * j,
-              y + round((r.t - 0.64) ** 2 * 530) + j * 2,
+              y + round((r.t - rules.raft.collapse) ** 2 * 530) + j * 2,
               11,
               9,
               '#af667d'
@@ -77,7 +78,7 @@ export const drawCourse = () => {
         for (let k = 0; k < 4; k++)
           box(a + 6 + (k % 2) * 2, y + dy + 2 + 2 * k, 2, 3, ink);
       }
-    } else if (game.stage === 1) {
+    } else if (r.kind === 'balloon') {
       for (const d of [-1, 1]) {
         const a = x + d * (w / 2 - 6);
 

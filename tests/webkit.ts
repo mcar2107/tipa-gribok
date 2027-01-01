@@ -1,8 +1,7 @@
 import '../src/main.ts';
 
 import { audioStatus } from '../src/audio.ts';
-import { advance, loadLevel, pause, start } from '../src/game/session.ts';
-import { update } from '../src/game/simulation.ts';
+import { send } from '../src/game/machine.ts';
 import { game } from '../src/game/state.ts';
 import { draw } from '../src/render/scene.ts';
 
@@ -11,7 +10,7 @@ const press = (code: string) => {
 };
 
 const tick = (frames: number) => {
-  for (let i = 0; i < frames; i++) update(1 / 120);
+  for (let i = 0; i < frames; i++) send('tick');
   draw();
 };
 
@@ -30,12 +29,12 @@ const smokeTest = async () => {
   press('ArrowDown');
   tick(1);
   check(game.player.diving && game.player.vy > 300, 'Dive');
-  start();
+  send('start');
   game.player.x = 404;
   press('Space');
   tick(160);
   check(game.ledges[0].used && game.player.shield === 1, 'Bonus');
-  start();
+  send('start');
   press('ArrowRight');
   tick(25);
   press('Space');
@@ -52,10 +51,10 @@ const smokeTest = async () => {
   }
 
   check(audioStatus().durations.join(',') === '48,32,32,32', 'Decode music');
-  advance();
+  send('go');
 
   for (let i = 0; i < 3; i++) {
-    loadLevel(i);
+    send('load', i);
     draw();
     check(audioStatus().activeTheme === i, 'World ' + i);
   }
@@ -66,7 +65,7 @@ const smokeTest = async () => {
   game.boss!.hp = 0;
   draw();
   check(audioStatus().activeTheme === 2, 'Return to fortress');
-  pause();
+  send('pause');
   check(audioStatus().activeTheme === -1, 'Pause music');
 
   return 'WebKit OK: input, jump, dive, bonus, stomp, pause and four themes';

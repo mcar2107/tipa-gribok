@@ -1,3 +1,4 @@
+import { music } from './game/music.ts';
 import { game } from './game/state.ts';
 import { min, round } from './constants.ts';
 let audioCtx: AudioContext | undefined,
@@ -8,7 +9,9 @@ let audioCtx: AudioContext | undefined,
 let musicData: string[] = [],
   musicLoading = false;
 let musicBuffers: AudioBuffer[] = [],
-  musicOffsets = [0, 0, 0, 0];
+  musicOffsets = music.map(() => {
+    return 0;
+  });
 
 if (import.meta.webpackHot) {
   const playback = () => {
@@ -104,7 +107,7 @@ const loadTracks = (audioCtx: AudioContext) => {
       .then((buf) => {
         if (musicData[i] !== data) return;
         // Some WebKit decoders include MP3 priming and final frame padding.
-        const frames = (i === 0 ? 48 : 32) * buf.sampleRate;
+        const frames = music[i].seconds * buf.sampleRate;
 
         if (buf.length > frames) {
           const skip = min(buf.length - frames, round((1105 * buf.sampleRate) / 48000));
@@ -131,10 +134,11 @@ const loadTracks = (audioCtx: AudioContext) => {
 export const syncTrack = () => {
   if (!audioCtx) return;
   const enabled = game.mode === 'play' && !game.muted && !game.musicOff;
+  const track = game.battle?.track ?? game.level.track;
   const theme = enabled
-    ? game.stage === 2 && game.player.x > 1900 && game.boss?.hp
-      ? 3
-      : game.stage
+    ? music.findIndex(({ name }) => {
+        return name === track;
+      })
     : -1;
 
   if (activeTheme === theme) return;

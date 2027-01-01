@@ -1,8 +1,97 @@
+import type { Track } from './music.ts';
+
 export type Mode = 'title' | 'play' | 'pause' | 'lost' | 'win' | 'clear';
 export type Bonus = 'shield' | 'wings';
 export type Ground = [left: number, right: number, top: number];
 
+export type Patrol = [left: number, right: number, y: number, speed: number];
+export type Hint = {
+  /**
+   * Open interval of player positions in world pixels.
+   */
+  range: [number, number];
+  /**
+   * Text displayed in the banner, defaults to the level name.
+   */
+  text?: string;
+  /**
+   * Hide after this many seconds of play.
+   */
+  until?: number;
+  /**
+   * Show until the ledge at this x coordinate releases its prize.
+   */
+  unusedAt?: number;
+  /**
+   * Screen y coordinate in pixels.
+   */
+  y?: number;
+  /**
+   * Highlight this message in gold.
+   */
+  highlight?: boolean;
+};
+
+export type Arena = {
+  /**
+   * Boss patrol in pixels and pixels per second.
+   */
+  patrol: Patrol;
+  /**
+   * Number of stomps needed to win.
+   */
+  hp: number;
+  /**
+   * Left edge in pixels where waves disappear.
+   */
+  left: number;
+  /**
+   * Start charging and playing battle music past this x coordinate in pixels.
+   */
+  trigger: number;
+  /**
+   * Track while the boss is active.
+   */
+  track: Track;
+  /**
+   * Seconds between attacks and seconds elapsed when the warning appears.
+   */
+  attack: [interval: number, warnAt: number];
+  /**
+   * Horizontal wave speeds in pixels per second.
+   */
+  waves: number[];
+  /**
+   * One message per hit point, starting with one remaining hit.
+   */
+  hints: string[];
+  /**
+   * Message while a wave is about to launch.
+   */
+  warning: string;
+};
+
 export type Level = {
+  /**
+   * Background preset independent of the campaign order.
+   */
+  scenery: 'meadow' | 'canyon' | 'castle';
+  /**
+   * Music outside the boss arena.
+   */
+  track: Track;
+  /**
+   * Ordered hints, first match wins.
+   */
+  hints: Hint[];
+  /**
+   * Keyboard tutorial limits in seconds and world pixels.
+   */
+  tutorial?: [until: number, beforeX: number];
+  /**
+   * Optional boss encounter at the end of the course.
+   */
+  arena?: Arena;
   /**
    * Level name shown in the game.
    */
@@ -14,11 +103,11 @@ export type Level = {
   /**
    * Brick rows given by their top left corner and block count.
    */
-  ledges: [x: number, y: number, blocks: number][];
+  ledges: [x: number, y: number, blocks: number, bonus: Bonus][];
   /**
-   * Patrol limits, ground height, speed and optional hit points.
+   * Patrol limits and ground height in pixels, speed in pixels per second.
    */
-  enemies: [left: number, right: number, y: number, speed: number, hp?: number][];
+  enemies: Patrol[];
   /**
    * Coin paths with a starting position, coin count and peak height.
    */
@@ -30,7 +119,7 @@ export type Level = {
   /**
    * Floating platforms with horizontal travel and optional collapse.
    */
-  floats: [x: number, y: number, width: number, amplitude: number, fragile?: 1][];
+  floats: [x: number, y: number, width: number, amplitude: number, kind: RaftKind][];
   /**
    * Crystal positions for the level's shield bonus.
    */
@@ -70,6 +159,14 @@ export type Prize = {
   kind: Bonus;
 } & Collectible;
 
+export type RaftKind = 'grass' | 'balloon' | 'bridge';
+export type Pad = Point & {
+  /**
+   * Seconds until the spring can launch the player again.
+   */
+  t: number;
+};
+
 export type Raft = {
   /**
    * Full width of the landing surface in pixels.
@@ -84,9 +181,9 @@ export type Raft = {
    */
   amp: number;
   /**
-   * A value of 1 makes the platform collapse after landing.
+   * Surface appearance and behaviour on landing.
    */
-  fragile?: 1;
+  kind: RaftKind;
   /**
    * Seconds since collapse was triggered, or zero when stable.
    */
@@ -115,7 +212,15 @@ export type Enemy = {
    */
   hp: number;
   /**
-   * Sprite and collision scale. A scale of 2 identifies the boss.
+   * True for the arena opponent.
+   */
+  boss: boolean;
+  /**
+   * Starting health before the first stomp.
+   */
+  maxHp: number;
+  /**
+   * Sprite and collision scale.
    */
   z: number;
   /**

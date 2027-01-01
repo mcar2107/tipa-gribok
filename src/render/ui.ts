@@ -1,4 +1,5 @@
 import { gold, H, ink, pal, round, sin, W, white } from '../constants.ts';
+import { rules } from '../game/rules.ts';
 import { game } from '../game/state.ts';
 
 import { background, block, flower, ground, sign } from './background.ts';
@@ -290,7 +291,7 @@ export const arrow = (x: number, y: number) => {
 
 export const hud = (left: number) => {
   bevel(11, 10, 119, 23, ink, 4);
-  for (let i = 0; i < 3; i++) hp(16 + i * 19, 14, i < game.lives);
+  for (let i = 0; i < rules.lives; i++) hp(16 + i * 19, 14, i < game.lives);
   coin(84, 21, null);
   label(String(game.coins).padStart(2, '0'), 94, 14, 2, white, 'left', false);
 
@@ -317,7 +318,7 @@ export const hud = (left: number) => {
     false
   );
   gem(326, 21);
-  label(game.found + '/3', 349, 18, 1, white);
+  label(game.found + '/' + game.jewels.length, 349, 18, 1, white);
   label(String(game.score).padStart(6, '0'), 435, 14, 2, white, 'right');
   icon(446, 10, 'sound');
   icon(477, 10, 'pause');
@@ -366,6 +367,6 @@ export const overlay = () => {
       game.hover === 'music' ? gold : white
     );
     label('R  ЗАНОВО', 199, 202, 1, game.hover === 'restart' ? gold : white);
-    label('В МЕНЮ', 324, 202, 1, game.hover === 'menu' ? gold : white);
+    label('В МЕНЮ', 324, 202, 1, game.hover === 'quit' ? gold : white);
   } else label('РЕКОРД ' + game.best, 256, 203, 1, gold);
 };

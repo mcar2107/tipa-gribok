@@ -1,28 +1,17 @@
-import { syncTrack } from '../audio.ts';
 import { abs, cos, gold, pal, round, sin, white } from '../constants.ts';
+import { currentHint } from '../game/hints.ts';
+import { send } from '../game/machine.ts';
+import { rules } from '../game/rules.ts';
 import { game } from '../game/state.ts';
+import type { Enemy, Level, Mode } from '../game/types.ts';
 
 import { background, block, flower, ground, river, scenery, sign } from './background.ts';
 import { box, g, label, oval } from './canvas.ts';
 import { drawCourse, gate } from './course.ts';
 import { bonusIcon, coin, hero, hp, rival, sparkle } from './sprites.ts';
 import { arrow, banner, controls, hud, overlay, title } from './ui.ts';
-let lastStage = -1;
 
-const scene = () => {
-  const left = game.enemies.filter((b) => {
-      return b.hp;
-    }),
-    closed = left.length > 0;
-
-  background(game.camera);
-  river();
-  g.save();
-  g.translate(
-    -round(game.camera) + (game.shake ? round(sin(game.time * 70) * 2) : 0),
-    game.shake ? round(sin(game.time * 104) * 2) : 0
-  );
-
+const terrain = () => {
   for (const [a, b, y] of game.level.land) {
     ground(a, y, b - a);
 
@@ -32,21 +21,27 @@ const scene = () => {
       if (x % 2) flower(x + 12, y, 9, '#ff8092');
     }
   }
+};
 
-  drawCourse();
+const landmarks = (left: Enemy[]) => {
   sign(102, game.level.land[0][2]);
-  gate(game.worldWidth - 47, game.level.land[game.level.land.length - 1][2], !closed);
+  gate(game.gateX, game.level.land[game.level.land.length - 1][2], !left.length);
+};
 
+const blocks = () => {
   for (const row of game.ledges) {
     const { left: a, right: b, top: y } = row;
 
-    for (let x = a, i = 0; x < b; x += 24, i++) {
-      const dy = i === row.hit ? round(5 * sin((Math.PI * row.bump) / 0.16)) : 0;
+    for (let x = a, i = 0; x < b; x += rules.brick.size, i++) {
+      const dy =
+        i === row.hit ? round(5 * sin((Math.PI * row.bump) / rules.brick.bump)) : 0;
 
-      block(x, y - dy, i === 1 ? (row.used ? 2 : 1) : 0);
+      block(x, y - dy, i === rules.brick.bonusIndex ? (row.used ? 2 : 1) : 0);
     }
   }
+};
 
+const pickups = () => {
   for (const r of game.prizes) {
     sparkle(r.x + 8, r.y - 6, 1);
     bonusIcon(r.x, r.y, r.kind);
@@ -55,20 +50,25 @@ const scene = () => {
   for (const c of game.tokens)
     if (!c.got && abs(c.x - game.camera - 256) < 268)
       coin(c.x, c.y + 2 * sin(game.clock * 4 + c.x * 0.05), game.clock + c.x * 0.009);
+};
 
+const opponents = (left: Enemy[]) => {
   for (const b of left) {
     if (abs(b.x - game.camera - 256) > 293) continue;
     oval(b.x, b.y, 9 * b.z, 2, '#27703f');
 
-    if (b.z === 2) {
-      if (b.charge > 2.8) label('!', b.x, b.y - 99, 2, gold);
-      for (let i = 0; i < 3; i++) hp(round(b.x) + i * 18 - 26, b.y - 76, i < b.hp);
+    if (b.boss && game.level.arena) {
+      if (b.charge > game.level.arena.attack[1]) label('!', b.x, b.y - 99, 2, gold);
+      for (let i = 0; i < b.maxHp; i++)
+        hp(round(b.x) + i * 18 - (b.maxHp - 1) * 9 - 8, b.y - 76, i < b.hp);
     }
 
     if (!b.hit || round(b.hit * 24) % 2)
       rival(round(b.x), b.y, b.z, Math.sign(b.v), game.clock);
   }
+};
 
+const player = () => {
   if (game.player.diving) {
     for (let i = -1; i <= 1; i++) {
       const len = 6 + round(4 * sin(game.time * 50 + i * 4));
@@ -116,56 +116,62 @@ const scene = () => {
     );
   if (game.time < 3 && game.player.x < 105)
     arrow(game.player.x, game.player.y - 41 + 2 * sin(game.clock * 5));
-  for (const a of game.particles) box(a.x, a.y, 3, 3, a.c);
-  for (const a of game.pops) label(a.s, a.x, a.y, 1, a.c);
-  g.restore();
-  hud(left.length);
-  if (
-    closed &&
-    game.player.x > game.worldWidth - 245 &&
-    left.every((b) => {
-      return b.x < game.player.x - 55;
-    })
-  )
-    banner('← ОСТАЛОСЬ СОПЕРНИКОВ: ' + left.length, 49, gold);
-  else if (!closed) banner('ВОРОТА ОТКРЫТЫ!  →', 49, gold);
-  else if (
-    game.stage === 0 &&
-    game.player.x > 303 &&
-    game.player.x < 478 &&
-    !game.ledges[0].used
-  )
-    banner('УДАРЬ ЗОЛОТОЙ БЛОК СНИЗУ!', 49, gold);
-  else if (game.time < 6 && game.player.x < 322)
-    banner(game.stage === 0 ? 'ПРЫГАЙ НА КЕПКУ МАРИО!' : game.level.name, 49);
-  else if (game.stage === 0 && game.player.x > 550 && game.player.x < 830)
-    banner('ТРИ КРИСТАЛЛА ДАЮТ ЩИТ', 45);
-  else if (game.stage === 0 && game.player.x > 1380 && game.player.x < 1540)
-    banner('БЕГИ ПО ГРИБУ  →', 45);
-  else if (game.stage === 1 && game.player.x > 315 && game.player.x < 620)
-    banner('ПРЫГАЙ НА ПЛАТФОРМУ!', 45);
-  else if (game.stage === 2 && game.player.x > 315 && game.player.x < 615)
-    banner('МОСТ РУШИТСЯ! БЕГИ!', 45);
-  else if (game.stage === 2 && game.player.x > 1190 && game.player.x < 1300)
-    banner('ПРЫЖОК НА СТУПЕНЬ!', 45);
-  else if (game.player.x > 1896 && game.boss?.hp && game.boss.charge > 2.8)
-    banner('ПЕРЕПРЫГНИ ОГОНЬ!', 45, gold);
-  else if (game.player.x > 1896 && game.boss?.hp)
-    banner(
-      ['', 'ЕЩЁ ОДИН ПРЫЖОК!', 'ЕЩЁ ДВА ПРЫЖКА!', 'ТРИ ПРЫЖКА НА МАРИО!'][game.boss.hp],
-      49
-    );
-  if (game.stage === 0 && game.time < 10 && game.player.x < 360) controls(257);
-  if (game.mode !== 'play') overlay();
 };
 
+const particles = () => {
+  for (const a of game.particles) box(a.x, a.y, 3, 3, a.c);
+  for (const a of game.pops) label(a.s, a.x, a.y, 1, a.c);
+};
+
+const worldLayers = [
+  terrain,
+  drawCourse,
+  landmarks,
+  blocks,
+  pickups,
+  opponents,
+  player,
+  particles,
+];
+
+const scene = () => {
+  const left = game.remaining;
+  const { tutorial } = game.level;
+
+  background(game.camera);
+  river();
+  g.save();
+  g.translate(
+    -round(game.camera) + (game.shake ? round(sin(game.time * 70) * 2) : 0),
+    game.shake ? round(sin(game.time * 104) * 2) : 0
+  );
+  for (const layer of worldLayers) layer(left);
+  g.restore();
+  hud(left.length);
+
+  const hint = currentHint(left);
+
+  if (hint) banner(hint[0], hint[1], hint[2] ? gold : white);
+  if (tutorial && game.time < tutorial[0] && game.player.x < tutorial[1]) controls(257);
+};
+
+const screens: Record<Mode, (() => void)[]> = {
+  title: [title],
+  play: [scene],
+  pause: [scene, overlay],
+  lost: [scene, overlay],
+  win: [scene, overlay],
+  clear: [scene, overlay],
+};
+
+let lastScenery: Level['scenery'] | undefined;
+
 export const draw = () => {
-  if (lastStage !== game.stage) {
+  if (lastScenery !== game.level.scenery) {
     scenery();
-    lastStage = game.stage;
+    lastScenery = game.level.scenery;
   }
 
-  syncTrack();
-  if (game.mode === 'title') title();
-  else scene();
+  send('sync');
+  for (const layer of screens[game.mode]) layer();
 };

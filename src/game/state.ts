@@ -1,12 +1,14 @@
 import { levels } from './levels.ts';
+import { rules } from './rules.ts';
+import type { Command } from './screens.ts';
 import type {
   Collectible,
   Enemy,
   Ledge,
   Mode,
+  Pad,
   Particle,
   Player,
-  Point,
   Popup,
   Prize,
   Raft,
@@ -15,13 +17,13 @@ import type {
 
 export const spawnPlayer = (y: number): Player => {
   return {
-    x: 57,
+    x: rules.player.spawnX,
     y,
     vx: 0,
     vy: 0,
     face: 1,
     on: true,
-    coyote: 0.1,
+    coyote: rules.player.coyote,
     inv: 0,
     stun: 0,
     auto: false,
@@ -43,7 +45,20 @@ class GameState {
   }
   get boss() {
     return this.enemies.find((enemy) => {
-      return enemy.z === 2;
+      return enemy.boss;
+    });
+  }
+  get battle() {
+    const arena = this.level.arena;
+
+    return arena && this.player.x > arena.trigger && this.boss?.hp ? arena : undefined;
+  }
+  get gateX() {
+    return this.worldWidth - rules.gate.offset;
+  }
+  get remaining() {
+    return this.enemies.filter((enemy) => {
+      return enemy.hp > 0;
     });
   }
   player = spawnPlayer(this.level.land[0][2]);
@@ -55,10 +70,10 @@ class GameState {
   checkpoint: [number, number] = [this.player.x, this.player.y];
   keys = new Set<string>();
   jumpBuffer = 0;
-  hover = '';
+  hover: Command | '' = '';
   score = 0;
   coins = 0;
-  lives = 3;
+  lives = rules.lives;
   combo = 0;
   found = 0;
   enterScore = 0;
@@ -70,12 +85,7 @@ class GameState {
   ledges: Ledge[] = [];
   tokens: Collectible[] = [];
   jewels: Collectible[] = [];
-  pads: (Point & {
-    /**
-     * Seconds until the spring can launch the player again.
-     */
-    t: number;
-  })[] = [];
+  pads: Pad[] = [];
   rafts: Raft[] = [];
   shockwaves: Wave[] = [];
   prizes: Prize[] = [];
