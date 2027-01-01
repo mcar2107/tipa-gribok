@@ -22,16 +22,28 @@ const jump = () => {
   send('down', 'Space');
 };
 
-test('a running jump stomps the first enemy and rebounds off the cap', () => {
+test('a running jump collects the first arc and rebounds off the enemy cap', () => {
   send('start');
   send('down', 'ArrowRight');
   tick(25);
   jump();
   tick(97);
+  assert.equal(game.coins, 5);
   assert.equal(game.enemies[0].hp, 0);
   assert.equal(game.lives, 3);
   assert(game.player.vy < 0);
   assert.equal(game.player.y, 205);
+});
+
+test('running over the spring collects the whole coin arc before landing', () => {
+  send('start');
+  game.player.x = 1450;
+  send('down', 'ArrowRight');
+  tick(40);
+  assert(game.player.auto);
+  tick(120);
+  assert(!game.player.on);
+  assert.equal(game.coins, 9);
 });
 
 test('a tap just before landing triggers one short jump on the next step', () => {
@@ -280,6 +292,49 @@ test('boss attacks in both directions and fire costs a heart', () => {
 });
 
 for (const [i, level] of levels.entries()) {
+  test(
+    level.name + ' — each coin path fits one running jump, spring bounce or ledge',
+    () => {
+      let offset = 0;
+
+      for (const [x, y, count, kind] of level.coinPaths) {
+        send('load', i);
+        game.enemies = [];
+        const coins = game.tokens.slice(offset, offset + count);
+        const p = game.player;
+
+        offset += count;
+        p.x = kind === 'spring' ? x - rules.spring.halfWidth : x;
+        p.y = y;
+        p.vx = rules.player.speed;
+        send('down', 'ArrowRight');
+        tick(1);
+
+        if (kind === 'jump') {
+          assert(p.on);
+          jump();
+        }
+
+        if (kind === 'spring') assert(p.auto);
+
+        for (let frame = 0; frame < 2 / rules.step; frame++) {
+          tick(1);
+          if (kind === 'run' ? !p.on : p.on) break;
+          if (kind === 'jump' && p.auto) break;
+        }
+
+        assert.equal(game.lives, rules.lives);
+        assert.equal(
+          coins.filter((coin) => {
+            return coin.got;
+          }).length,
+          count,
+          `${kind} at x=${x}`
+        );
+      }
+    }
+  );
+
   test(level.name + ' — every bonus block is solid and pays exactly once', () => {
     for (const j of level.ledges.keys()) {
       send('load', i);
@@ -389,7 +444,7 @@ test('pause clears input, falling uses the checkpoint, retry restores lives', ()
   assert.equal(game.mode, 'play');
 });
 
-// Same input policy and expected results as the v1.3.0 JavaScript baseline.
+// Same input policy as the v1.3.0 JavaScript baseline.
 test('play through all worlds with keyboard controls, then restart', () => {
   send('start');
   const results = [];
@@ -440,9 +495,9 @@ test('play through all worlds with keyboard controls, then restart', () => {
   }
 
   assert.deepEqual(results, [
-    ['clear', 22, 3450],
-    ['clear', 42, 7000],
-    ['win', 64, 10900],
+    ['clear', 20, 3350],
+    ['clear', 49, 7350],
+    ['win', 74, 11550],
   ]);
   assert.equal(game.stage, 0);
   assert.equal(game.score, 0);

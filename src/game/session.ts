@@ -1,11 +1,11 @@
-import { round, sin } from '../constants.ts';
+import { round } from '../constants.ts';
 
 import type { Action, Transitions } from './events.ts';
 import { emit } from './events.ts';
 import { levels } from './levels.ts';
 import { rules } from './rules.ts';
 import { game, loadPreferences, resetKeys, spawnPlayer } from './state.ts';
-import type { Enemy, Patrol } from './types.ts';
+import type { CoinPath, Enemy, Patrol } from './types.ts';
 
 const spawnEnemy = ([a, b, y, s]: Patrol, boss = false, hp = 1): Enemy => {
   return {
@@ -22,6 +22,41 @@ const spawnEnemy = ([a, b, y, s]: Patrol, boss = false, hp = 1): Enemy => {
     hit: 0,
     charge: 0,
   };
+};
+
+const spawnCoins = ([x, y, count, kind, gapAfter]: CoinPath) => {
+  const { coin, player, spring, step } = rules;
+
+  if (kind === 'run') {
+    return Array.from({ length: count }, (_, i) => {
+      return { x: x + i * rules.brick.size, y: y - coin.rowHeight };
+    });
+  }
+
+  const pad = kind === 'spring';
+  const startX = pad ? x - spring.halfWidth : x;
+  const startY = (pad ? y - spring.height : y) - player.pickupOffset;
+  const { gravity } = player.fall;
+  // The simulation applies gravity before moving, shifting the apex half a step earlier.
+  const apex = -(pad ? spring.launch : player.jump) / gravity - step / 2;
+  const halfRange = player.speed * apex;
+  const gap = gapAfter ? 2 : 0;
+  const intervals = count - 1 + gap;
+  const spacing = Math.min(
+    coin.spacing,
+    (2 * (halfRange - coin.jumpInset)) / Math.max(1, intervals)
+  );
+
+  return Array.from({ length: count }, (_, i) => {
+    const slot = gapAfter && i >= gapAfter ? i + gap : i;
+    const dx = (slot - intervals / 2) * spacing;
+    const timeFromApex = dx / player.speed;
+
+    return {
+      x: round(startX + halfRange + dx),
+      y: round(startY + (gravity / 2) * (timeFromApex ** 2 - apex ** 2)),
+    };
+  });
 };
 
 const resetWorld = () => {
@@ -52,14 +87,7 @@ const resetWorld = () => {
   game.ledges = level.ledges.map(([left, top, n, kind]) => {
     return { left, right: left + n * rules.brick.size, top, used: false, kind, bump: 0 };
   });
-  game.tokens = level.arcs.flatMap(([x, y, n, h]) => {
-    return Array.from({ length: n }, (_, i) => {
-      return {
-        x: x + i * rules.coin.spacing,
-        y: y - rules.coin.offset - round(sin((Math.PI * i) / Math.max(1, n - 1)) * h),
-      };
-    });
-  });
+  game.tokens = level.coinPaths.flatMap(spawnCoins);
   game.prizes = [];
   game.shockwaves = [];
   game.particles = [];

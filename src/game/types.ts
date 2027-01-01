@@ -71,6 +71,14 @@ export type Arena = {
   warning: string;
 };
 
+export type CoinPath = [
+  x: number,
+  y: number,
+  coins: number,
+  kind: 'run' | 'jump' | 'spring',
+  gapAfter?: number,
+];
+
 export type Level = {
   /**
    * Background preset independent of the campaign order.
@@ -109,9 +117,10 @@ export type Level = {
    */
   enemies: Patrol[];
   /**
-   * Coin paths with a starting position, coin count and peak height.
+   * World coordinates in pixels of the first coin's support, jump takeoff or
+   * spring base. Optionally leave room for a crystal after the given coin count.
    */
-  arcs: [x: number, y: number, coins: number, height: number][];
+  coinPaths: CoinPath[];
   /**
    * Spring positions measured at the centre of the base.
    */

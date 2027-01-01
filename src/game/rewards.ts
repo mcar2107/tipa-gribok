@@ -13,7 +13,11 @@ const checkPickups = (send: Send, kind: 'jewel' | 'coin', items: Collectible[]) 
   const p = game.player;
 
   for (const item of items) {
-    if (!item.got && abs(p.x - item.x) < radiusX && abs(p.y - 11 - item.y) < radiusY)
+    if (
+      !item.got &&
+      abs(p.x - item.x) < radiusX &&
+      abs(p.y - rules.player.pickupOffset - item.y) < radiusY
+    )
       send(kind, item);
   }
 };
