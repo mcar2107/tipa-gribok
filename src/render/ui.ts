@@ -1,9 +1,9 @@
-import { gold, H, ink, pal, round, sin, W, white } from '../constants.ts';
+import { gold, ink, pal, round, sin, W, white } from '../constants.ts';
 import { rules } from '../game/rules.ts';
 import { game } from '../game/state.ts';
 
 import { background, block, flower, ground, sign } from './background.ts';
-import { bevel, blit, box, g, label, layer, oval } from './canvas.ts';
+import { bevel, blit, box, g, label, layer, oval, view } from './canvas.ts';
 import { gem } from './course.ts';
 import { bonusIcon, coin, hero, hp, marioIdle, rival, sparkle } from './sprites.ts';
 
@@ -168,6 +168,7 @@ const button = (x: number, y: number, w: number, s: string, id = 'go') => {
 };
 
 const icon = (x: number, y: number, what: 'sound' | 'pause' | 'music') => {
+  x += view.width - W;
   bevel(x, y, 23, 22, ink, 4);
   bevel(x + 1, y + 1, 21, 18, game.hover === what ? '#725798' : '#383058', 3);
 
@@ -211,17 +212,25 @@ const keycap = (x: number, y: number, s: string) => {
   label(s, x + w / 2, y + 3, 1, ink, 'center', false);
 };
 
-export const controls = (y: number) => {
-  bevel(55, y - 5, 402, 26, ink, 5);
+export const controls = () => {
+  const y = view.height - 31;
+  const wrap = view.width < 420;
+
+  g.save();
+  g.translate(view.dx, 0);
+  if (wrap) {
+    bevel(125, y - 25, 262, 46, ink, 5);
+    g.translate(72, -20);
+  } else bevel(55, y - 5, 402, 26, ink, 5);
   keycap(64, y, '↓');
   label('ПАДЕНИЕ', 84, y + 4, 1, white, 'left', false);
-  g.save();
   g.translate(38, 0);
   keycap(106, y, '←');
   keycap(123, y, '→');
   label('БЕГ', 144, y + 4, 1, white, 'left', false);
   keycap(180, y, 'ПРОБЕЛ');
   label('ПРЫЖОК', 232, y + 4, 1, white, 'left', false);
+  if (wrap) g.translate(-202, 20);
   keycap(287, y, 'ESC');
   label('ПАУЗА', 320, y + 4, 1, white, 'left', false);
   keycap(365, y, 'M');
@@ -230,17 +239,26 @@ export const controls = (y: number) => {
 };
 
 export const title = () => {
+  g.save();
+  g.translate(0, view.top);
   background(0);
+  ground(-3, 232, view.width + 6);
+  g.restore();
+  g.save();
+  g.translate(0, view.dy);
   for (const i of [0, 1, 2, 3]) block(i * 24 - 11, 149, i === 2);
-  for (const i of [0, 1, 2, 3]) block(429 + i * 24, 149, i === 1);
+  for (const i of [0, 1, 2, 3]) block(view.width - 83 + i * 24, 149, i === 1);
   for (const i of [0, 1, 2])
     for (const x of [1, -1])
       coin(
-        x > 0 ? 13 + 24 * i : 499 - 24 * i,
+        x > 0 ? 13 + 24 * i : view.width - 13 - 24 * i,
         129 + sin(game.clock * 4 + i) * 2,
         game.clock + i * 0.12
       );
-  ground(-3, 232, 518);
+  button(view.dx + 256, 137, 134, '▶ ИГРАТЬ');
+  g.restore();
+  g.save();
+  g.translate(view.dx, view.top);
   for (const [x, h] of [
     [8, 17],
     [26, 11],
@@ -254,15 +272,24 @@ export const title = () => {
     [502, 20],
   ])
     flower(x, 232, h, x % 2 ? white : '#ff7694');
-  sign(438, 232);
+  if (view.width >= 408) sign(438, 232);
   oval(126, 232, 23, 3, '#217b43');
   oval(386, 232, 22, 3, '#217b43');
   hero(126, 232, 2, 1);
   rival(386, 232, 2);
   arrow(126, 171 + round(sin(game.clock * 5) * 2));
+  g.restore();
+  g.save();
+  const stacked = view.width < 460;
   const bob = round(sin(game.clock * 2) * 2);
 
-  blit(logo, 37, 35 + bob);
+  g.translate(view.dx, round(view.dy * 0.6) - (stacked ? 19 : 0));
+  if (stacked) {
+    const split = 174;
+
+    g.drawImage(logo, 0, 0, split, 82, 169, 18 + bob, split, 82);
+    g.drawImage(logo, split, 0, 264, 82, 124, 88 + bob, 264, 82);
+  } else blit(logo, 37, 35 + bob);
   for (const [x, y] of [
     [28, 78],
     [111, 111],
@@ -272,8 +299,8 @@ export const title = () => {
     [157, 39],
   ])
     sparkle(x, y + bob, 1 + Number(sin(game.clock * 4 + x) > 0.15));
-  button(256, 137, 134, '▶ ИГРАТЬ');
-  controls(257);
+  g.restore();
+  controls();
 
   if (game.best) {
     coin(21, 21, null);
@@ -295,6 +322,9 @@ export const hud = (left: number) => {
   coin(84, 21, null);
   label(String(game.coins).padStart(2, '0'), 94, 14, 2, white, 'left', false);
 
+  g.save();
+  if (view.width < W) g.translate(49, 30);
+
   if (game.player.shield) {
     bonusIcon(142, 21, 'shield');
     label(String(game.player.shield), 153, 18);
@@ -305,6 +335,10 @@ export const hud = (left: number) => {
     label(String(Math.ceil(game.player.wings)), 185, 18);
   }
 
+  g.restore();
+  g.save();
+  if (view.width < W) g.translate(-191, 30);
+  else g.translate(view.dx, 0);
   bevel(202, 10, 108, 23, ink, 4);
   label('МИР ' + (game.stage + 1), 211, 18, 1, white, 'left', false);
   g.drawImage(marioIdle, 0, 0, 15, 14, 255, 14, 15, 14);
@@ -319,7 +353,8 @@ export const hud = (left: number) => {
   );
   gem(326, 21);
   label(game.found + '/' + game.jewels.length, 349, 18, 1, white);
-  label(String(game.score).padStart(6, '0'), 435, 14, 2, white, 'right');
+  g.restore();
+  label(String(game.score).padStart(6, '0'), view.width - 77, 14, 2, white, 'right');
   icon(446, 10, 'sound');
   icon(477, 10, 'pause');
 };
@@ -327,8 +362,9 @@ export const hud = (left: number) => {
 export const banner = (s: string, y: number, col = white) => {
   const w = s.length * 6 + 17;
 
-  bevel(256 - w / 2, y, w, 21, ink, 4);
-  label(s, 256, y + 7, 1, col, 'center', false);
+  if (view.width < W) y += 30;
+  bevel(view.dx + 256 - w / 2, y, w, 21, ink, 4);
+  label(s, view.dx + 256, y + 7, 1, col, 'center', false);
 };
 
 const prompts = {
@@ -339,12 +375,20 @@ const prompts = {
 };
 
 export const overlay = () => {
-  box(0, 0, W, H, 'rgba(22,13,53,.48)');
+  if (game.mode === 'title' || game.mode === 'play') return;
+  box(0, 0, view.width, view.height, 'rgba(22,13,53,.48)');
+
+  if (game.mode === 'pause') {
+    icon(446, 10, 'music');
+    icon(477, 10, 'sound');
+  }
+
+  g.save();
+  g.translate(view.dx, view.dy);
   bevel(110, 53, 292, 186, ink, 8);
   bevel(113, 56, 286, 177, '#f59a4c', 7);
   bevel(115, 58, 282, 172, '#fff1a7', 6);
   bevel(118, 61, 276, 166, '#392751', 5);
-  if (game.mode === 'title' || game.mode === 'play') return;
   const [heading, action] = prompts[game.mode];
 
   label(heading, 256, 80, 3, gold);
@@ -357,8 +401,6 @@ export const overlay = () => {
   );
   button(256, 151, 174, '▶ ' + action);
   if (game.mode === 'pause') {
-    icon(446, 10, 'music');
-    icon(477, 10, 'sound');
     label(
       'N  МУЗЫКА ' + (game.musicOff ? 'ВЫКЛ' : 'ВКЛ'),
       256,
@@ -369,4 +411,5 @@ export const overlay = () => {
     label('R  ЗАНОВО', 199, 202, 1, game.hover === 'restart' ? gold : white);
     label('В МЕНЮ', 324, 202, 1, game.hover === 'quit' ? gold : white);
   } else label('РЕКОРД ' + game.best, 256, 203, 1, gold);
+  g.restore();
 };

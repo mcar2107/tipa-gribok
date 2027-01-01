@@ -2,18 +2,18 @@ import { send } from './game/machine.ts';
 import { rules } from './game/rules.ts';
 import { buttonAt } from './game/screens.ts';
 import { game } from './game/state.ts';
-import { screenEl } from './render/canvas.ts';
+import { screenEl, view } from './render/canvas.ts';
 import { draw } from './render/scene.ts';
 import { setMusic } from './audio.ts';
-import { H, min, W } from './constants.ts';
+import { min } from './constants.ts';
 import { tracks } from './soundtrack.ts';
 
 const actionAt = (e: PointerEvent) => {
   const r = screenEl.getBoundingClientRect(),
-    x = ((e.clientX - r.left) * W) / r.width,
-    y = ((e.clientY - r.top) * H) / r.height;
+    x = ((e.clientX - r.left) * view.width) / r.width,
+    y = ((e.clientY - r.top) * view.height) / r.height;
 
-  return buttonAt(game.mode, x, y);
+  return buttonAt(game.mode, x, y, view);
 };
 
 screenEl.onpointermove = (e) => {

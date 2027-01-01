@@ -29,7 +29,6 @@
     self.window.title = @"Типа грибок";
     self.window.releasedWhenClosed = NO;
     self.window.contentMinSize = NSMakeSize(512,288);
-    self.window.contentAspectRatio = NSMakeSize(16,9);
     self.window.collectionBehavior = NSWindowCollectionBehaviorFullScreenPrimary;
     WKWebViewConfiguration *config = [WKWebViewConfiguration new];
     self.web = [[WKWebView alloc] initWithFrame:frame configuration:config];

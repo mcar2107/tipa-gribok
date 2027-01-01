@@ -4,26 +4,27 @@ import { send } from '../game/machine.ts';
 import { rules } from '../game/rules.ts';
 import { game } from '../game/state.ts';
 import type { Enemy, Level, Mode } from '../game/types.ts';
+import { cameraLeft } from '../viewport.ts';
 
 import { background, block, flower, ground, river, scenery, sign } from './background.ts';
-import { box, g, label, oval } from './canvas.ts';
+import { box, fitCanvas, g, label, oval, view } from './canvas.ts';
 import { drawCourse, gate } from './course.ts';
 import { bonusIcon, coin, hero, hp, rival, sparkle } from './sprites.ts';
 import { arrow, banner, controls, hud, overlay, title } from './ui.ts';
 
-const terrain = () => {
+const terrain = (camera: number) => {
   for (const [a, b, y] of game.level.land) {
     ground(a, y, b - a);
 
     for (let x = a + 21; x < b - 12; x += 83) {
-      if (x < game.camera - 10 || x > game.camera + 522) continue;
+      if (x < camera - 10 || x > camera + view.width + 10) continue;
       flower(x, y, 12 + round(5 * sin(x)), x % 3 ? white : '#ff8092');
       if (x % 2) flower(x + 12, y, 9, '#ff8092');
     }
   }
 };
 
-const landmarks = (left: Enemy[]) => {
+const landmarks = (_camera: number, left: Enemy[]) => {
   sign(102, game.level.land[0][2]);
   gate(game.gateX, game.level.land[game.level.land.length - 1][2], !left.length);
 };
@@ -41,20 +42,20 @@ const blocks = () => {
   }
 };
 
-const pickups = () => {
+const pickups = (camera: number) => {
   for (const r of game.prizes) {
     sparkle(r.x + 8, r.y - 6, 1);
     bonusIcon(r.x, r.y, r.kind);
   }
 
   for (const c of game.tokens)
-    if (!c.got && abs(c.x - game.camera - 256) < 268)
+    if (!c.got && c.x > camera - 12 && c.x < camera + view.width + 12)
       coin(c.x, c.y + 2 * sin(game.clock * 4 + c.x * 0.05), game.clock + c.x * 0.009);
 };
 
-const opponents = (left: Enemy[]) => {
+const opponents = (camera: number, left: Enemy[]) => {
   for (const b of left) {
-    if (abs(b.x - game.camera - 256) > 293) continue;
+    if (b.x < camera - 37 || b.x > camera + view.width + 37) continue;
     oval(b.x, b.y, 9 * b.z, 2, '#27703f');
 
     if (b.boss && game.level.arena) {
@@ -137,22 +138,24 @@ const worldLayers = [
 const scene = () => {
   const left = game.remaining;
   const { tutorial } = game.level;
+  const camera = cameraLeft(game.camera, game.player.x, game.worldWidth, view.width);
 
-  background(game.camera);
-  river();
   g.save();
+  g.translate(0, view.top);
+  background(camera);
+  river();
   g.translate(
-    -round(game.camera) + (game.shake ? round(sin(game.time * 70) * 2) : 0),
+    -camera + (game.shake ? round(sin(game.time * 70) * 2) : 0),
     game.shake ? round(sin(game.time * 104) * 2) : 0
   );
-  for (const layer of worldLayers) layer(left);
+  for (const layer of worldLayers) layer(camera, left);
   g.restore();
   hud(left.length);
 
   const hint = currentHint(left);
 
   if (hint) banner(hint[0], hint[1], hint[2] ? gold : white);
-  if (tutorial && game.time < tutorial[0] && game.player.x < tutorial[1]) controls(257);
+  if (tutorial && game.time < tutorial[0] && game.player.x < tutorial[1]) controls();
 };
 
 const screens: Record<Mode, (() => void)[]> = {
@@ -167,7 +170,7 @@ const screens: Record<Mode, (() => void)[]> = {
 let lastScenery: Level['scenery'] | undefined;
 
 export const draw = () => {
-  if (lastScenery !== game.level.scenery) {
+  if (fitCanvas() || lastScenery !== game.level.scenery) {
     scenery();
     lastScenery = game.level.scenery;
   }

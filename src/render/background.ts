@@ -1,7 +1,7 @@
-import { abs, cos, gold, H, ink, min, round, sin, W, white } from '../constants.ts';
+import { abs, cos, gold, ink, max, min, round, sin, W, white } from '../constants.ts';
 import { game } from '../game/state.ts';
 
-import { bevel, blit, box, g, layer, oval, seed } from './canvas.ts';
+import { bevel, blit, box, g, layer, oval, seed, view } from './canvas.ts';
 import { sparkle } from './sprites.ts';
 
 const palettes = {
@@ -196,19 +196,23 @@ export const scenery = () => {
   const c = colors,
     rng = seed(theme.seed);
 
-  sky = layer(W, H, () => {
-    const grad = g.createLinearGradient(0, 0, 0, 221);
+  const { width, height, top } = view;
+  const bottom = height - top;
+
+  sky = layer(width, height, () => {
+    g.translate(0, top);
+    const grad = g.createLinearGradient(0, -top, 0, 221);
 
     grad.addColorStop(0, c[0]);
     grad.addColorStop(0.53, c[1]);
     grad.addColorStop(1, c[2]);
     g.fillStyle = grad;
-    g.fillRect(0, 0, W, H);
+    g.fillRect(0, -top, width, height);
 
     if (theme.sky === 'night') {
-      for (let i = 0; i < 130; i++) {
-        const x = rng() * W,
-          y = rng() * 155;
+      for (let i = 0; i < (130 * width * (155 + top)) / (W * 155); i++) {
+        const x = rng() * width,
+          y = rng() * (155 + top) - top;
 
         if (i % 9) box(x, y, 1, 1, white);
         else sparkle(x, y);
@@ -220,20 +224,22 @@ export const scenery = () => {
           g.globalCompositeOperation = 'destination-out';
           oval(20, 20, 23, 23, ink);
         }),
-        381,
-        41
+        round(width * 0.75) - 3,
+        41 - view.dy
       );
     }
 
     if (theme.sky === 'sunset') {
-      oval(381, 118, 38, 38, '#fff280');
-      for (let i = 0; i < 4; i++) box(340, 127 + i * 7, 82, 1 + i, '#ffbf7b');
+      const sun = round(width * 0.75) - 3;
+
+      oval(sun, 118, 38, 38, '#fff280');
+      for (let i = 0; i < 4; i++) box(sun - 41, 127 + i * 7, 82, 1 + i, '#ffbf7b');
     }
 
-    for (let x = -10; x < 560; x += 19)
+    for (let x = -10; x < width + 48; x += 19)
       oval(x, 170 + rng() * 8, 26, round(11 + rng() * 24), c[3]);
   });
-  far = layer(W, H, () => {
+  far = layer(W, bottom, () => {
     for (const [x, y, w, h] of [
       [52, 215, 58, 99],
       [114, 215, 49, 77],
@@ -267,25 +273,27 @@ export const scenery = () => {
       [512, 230, 78, 87],
     ])
       hill(x, y, w, h, c[9], c[10], c[6]);
-    box(0, 200, W, 88, c[10]);
+    box(0, 200, W, bottom - 200, c[10]);
     for (let x = 0; x < 530; x += 6)
       oval(x, 198 + sin(x / 24) * 5, 7, round(rng() * 8 + 8), c[10]);
   });
-  near = layer(W, H, () => {
+  near = layer(W, bottom, () => {
     for (let x = -88; x < 670; x += 128) {
       hill(x, 250, 110, round(50 + 12 * sin(x)), c[12], c[13], c[11]);
     }
 
     for (let x = -5; x < 550; x += 26)
       bush(x, 232 + round(sin(x * 0.063) * 8), 1 + Math.floor(rng() * 2));
-    box(0, 238, W, 50, c[13]);
+    box(0, 238, W, bottom - 238, c[13]);
   });
-  soil = layer(128, 100, () => {
+  const depth = max(100, bottom - 200);
+
+  soil = layer(128, depth, () => {
     const [dark, brown, light] = theme.soil;
 
-    box(0, 0, 128, 100, brown);
+    box(0, 0, 128, depth, brown);
 
-    for (let j = 0; j < 9; j++)
+    for (let j = 0; j * 13 < depth; j++)
       for (let i = -1; i < 9; i++) {
         const x = i * 16 + (j % 2) * 8,
           y = j * 13;
@@ -322,14 +330,12 @@ export const scenery = () => {
 };
 
 const tile = (el: HTMLCanvasElement, dx: number) => {
-  const x = -(round(dx) % W);
-
-  blit(el, x, 0);
-  blit(el, x + W, 0);
+  for (let x = -(((round(dx) % W) + W) % W); x < view.width; x += W) blit(el, x, 0);
 };
 
 export const background = (cam: number) => {
-  blit(sky, 0, 0);
+  blit(sky, 0, -view.top);
+
   for (const [x, y, z] of [
     [32, 88, 1],
     [151, 129, 0.6],
@@ -338,15 +344,24 @@ export const background = (cam: number) => {
     [385, 47, 0.5],
     [83, 41, 0.5],
     [544, 146, 0.65],
-  ])
-    cloud(
-      round(((x + 7000 - ((cam * 0.12 + game.clock * 2) % 700) + 80) % 700) - 80),
-      y,
-      z
-    );
+  ]) {
+    for (let row = 0; y - row * 156 >= -view.top - 16; row++) {
+      const shift = x + row * 241 - cam * 0.12 - game.clock * 2;
+      const start = round((((shift + 80) % 700) + 700) % 700) - 80;
+
+      for (let cx = start; cx < view.width + 50; cx += 700) cloud(cx, y - row * 156, z);
+    }
+  }
+
   tile(far, cam * 0.23);
-  if (themes[game.level.scenery].foreground === 'hills') tile(near, cam * 0.5);
-  else skyline();
+  const { foreground } = themes[game.level.scenery];
+
+  if (foreground === 'hills') tile(near, cam * 0.5);
+  else {
+    const period = foreground === 'mills' ? 664 : 658;
+
+    for (let x = 0; x < view.width + 72; x += period) skyline(cam, x);
+  }
 };
 
 export const flower = (x: number, y: number, h: number, tint: string) => {
@@ -365,11 +380,11 @@ export const flower = (x: number, y: number, h: number, tint: string) => {
 export const ground = (x: number, y: number, w: number) => {
   g.save();
   g.beginPath();
-  g.rect(round(x), y, w, 100);
+  g.rect(round(x), y, w, soil.height);
   g.clip();
   for (let i = 0; i * 128 < w; i++) blit(soil, x + i * 128, y);
-  box(x, y + 2, 2, 99, ink);
-  box(x + w - 2, y + 2, 2, 99, ink);
+  box(x, y + 2, 2, soil.height, ink);
+  box(x + w - 2, y + 2, 2, soil.height, ink);
   g.restore();
 
   for (let i = 12; i < w - 5; i += 17) {
@@ -437,9 +452,9 @@ export const river = () => {
   if (!water) return;
   const { y, fill, crest, foam, light } = water;
 
-  box(0, y, W, 40, fill);
+  box(0, y, view.width, view.height - view.top - y, fill);
 
-  for (let i = 0; i < W + 8; i += 6) {
+  for (let i = 0; i < view.width + 8; i += 6) {
     const dy = round(2 * sin(i * 0.08 + game.time * 4));
 
     box(i, y + dy - 4, 6, 10, crest);
@@ -449,16 +464,17 @@ export const river = () => {
   }
 };
 
-const skyline = () => {
+const skyline = (camera: number, offset: number) => {
   const { foreground } = themes[game.level.scenery];
+  const bottom = view.height - view.top;
 
   if (foreground === 'mills') {
     for (let i = 0; i < 4; i++) {
-      const x = ((i * 166 + 9000 - round(game.camera * 0.45)) % 664) - 65,
+      const x = offset + ((i * 166 + 9000 - round(camera * 0.45)) % 664) - 65,
         y = 132 + (i % 3) * 18;
 
-      box(x - 16, y, 32, 160, '#ad5276');
-      box(x - 10, y, 8, 160, '#de7a75');
+      box(x - 16, y, 32, bottom - y, '#ad5276');
+      box(x - 10, y, 8, bottom - y, '#de7a75');
       for (let j = -1; j <= 1; j++) box(x + 13 * j - 4, y - 8, 8, 14, '#ad5276');
 
       for (let j = 0; j < 4; j++) {
@@ -475,12 +491,12 @@ const skyline = () => {
     }
   } else if (foreground === 'towers') {
     for (let i = 0; i < 7; i++) {
-      const x = ((i * 94 + 9212 - round(game.camera * 0.43)) % 658) - 72,
+      const x = offset + ((i * 94 + 9212 - round(camera * 0.43)) % 658) - 72,
         y = 92 + round(38 * (1 + sin(i * 21)));
       const c = i % 2 ? '#35235c' : '#29204c';
 
-      box(x, y, 48, 220, c);
-      box(x + 3, y, 7, 220, '#483774');
+      box(x, y, 48, bottom - y, c);
+      box(x + 3, y, 7, bottom - y, '#483774');
       box(x - 3, y, 54, 8, '#211943');
       for (let j = 0; j < 5; j++) box(x - 3 + j * 11, y - 9, 10, 11, c);
       for (let j = 0; j < 4; j++)

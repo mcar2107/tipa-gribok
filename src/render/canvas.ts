@@ -1,7 +1,29 @@
 import { ink, round, white } from '../constants.ts';
+import { viewport } from '../viewport.ts';
+
 export const screenEl = document.querySelector('canvas')!;
 export let g = screenEl.getContext('2d')!;
 g.imageSmoothingEnabled = false;
+
+export let view = viewport(screenEl.width, screenEl.height);
+
+export const fitCanvas = () => {
+  const next = viewport(screenEl.clientWidth, screenEl.clientHeight);
+
+  if (
+    view.width === next.width &&
+    view.height === next.height &&
+    screenEl.width === next.width &&
+    screenEl.height === next.height
+  )
+    return false;
+  screenEl.width = next.width;
+  screenEl.height = next.height;
+  g.imageSmoothingEnabled = false;
+  view = next;
+
+  return true;
+};
 
 export const box = (x: number, y: number, w: number, h: number, c: string) => {
   g.fillStyle = c;

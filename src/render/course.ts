@@ -1,8 +1,8 @@
-import { gold, ink, round, sin, W, white } from '../constants.ts';
+import { gold, ink, round, sin, white } from '../constants.ts';
 import { rules } from '../game/rules.ts';
 import { game } from '../game/state.ts';
 
-import { bevel, box, label, oval } from './canvas.ts';
+import { bevel, box, label, oval, view } from './canvas.ts';
 import { sparkle } from './sprites.ts';
 
 export const gem = (x: number, y: number) => {
@@ -26,7 +26,7 @@ export const gem = (x: number, y: number) => {
   });
 };
 
-export const drawCourse = () => {
+export const drawCourse = (camera: number) => {
   for (const s of game.pads) {
     const x = s.x,
       y = s.y - rules.spring.height + round((5 * s.t) / rules.spring.cooldown);
@@ -49,7 +49,7 @@ export const drawCourse = () => {
       y = r.y,
       l = x - w / 2;
 
-    if (l > game.camera + W + 15 || l + w < game.camera - 15) continue;
+    if (l > camera + view.width + 15 || l + w < camera - 15) continue;
 
     if (r.kind === 'bridge') {
       if (r.t >= rules.raft.collapse) {

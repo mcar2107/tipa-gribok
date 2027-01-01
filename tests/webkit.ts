@@ -3,6 +3,7 @@ import '../src/main.ts';
 import { audioStatus } from '../src/audio.ts';
 import { send } from '../src/game/machine.ts';
 import { game } from '../src/game/state.ts';
+import { g, screenEl } from '../src/render/canvas.ts';
 import { draw } from '../src/render/scene.ts';
 
 const press = (code: string) => {
@@ -20,6 +21,10 @@ const check = (ok: boolean, feature: string) => {
 
 const smokeTest = async () => {
   game.muted = game.musicOff = false;
+  check(
+    screenEl.clientWidth === innerWidth && screenEl.clientHeight === innerHeight,
+    'Canvas fills the window'
+  );
   check(game.mode === 'title', 'Title');
   press('Enter');
   press('ArrowRight');
@@ -55,10 +60,24 @@ const smokeTest = async () => {
 
   for (let i = 0; i < 3; i++) {
     send('load', i);
-    draw();
+
+    for (const [w, h] of [
+      [960, 400],
+      [390, 844],
+    ]) {
+      screenEl.style.width = w + 'px';
+      screenEl.style.height = h + 'px';
+      draw();
+      const { width, height } = screenEl;
+
+      check(Math.abs(width - (height * w) / h) < 1, 'Canvas aspect ratio');
+      check(g.getImageData(width - 1, height - 1, 1, 1).data[3] === 255, 'Scene edge');
+    }
+
     check(audioStatus().activeTheme === i, 'World ' + i);
   }
 
+  screenEl.style.width = screenEl.style.height = '';
   game.player.x = 1960;
   draw();
   check(audioStatus().activeTheme === 3 && !!audioStatus().loop, 'Boss music');
@@ -68,7 +87,7 @@ const smokeTest = async () => {
   send('pause');
   check(audioStatus().activeTheme === -1, 'Pause music');
 
-  return 'WebKit OK: input, jump, dive, bonus, stomp, pause and four themes';
+  return 'WebKit OK: canvas resizing, input, jump, dive, bonus, stomp, pause and four themes';
 };
 
 Object.assign(window, { smokeTest });
