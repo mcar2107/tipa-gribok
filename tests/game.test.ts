@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+
+import { expect, test } from '@jest/globals';
 
 import { currentHint } from '../src/game/hints.ts';
 import { levels } from '../src/game/levels.ts';
 import { send } from '../src/game/machine.ts';
+import { rules } from '../src/game/rules.ts';
 import { buttonAt } from '../src/game/screens.ts';
 import { game } from '../src/game/state.ts';
 
@@ -31,6 +33,150 @@ test('a running jump stomps the first enemy and rebounds off the cap', () => {
   assert(game.player.vy < 0);
   assert.equal(game.player.y, 205);
 });
+
+test('a tap just before landing triggers one short jump on the next step', () => {
+  send('start');
+  const player = game.player;
+  const floor = player.y;
+
+  airborne(player.x, floor - 1);
+  player.coyote = 0;
+  player.vy = 150;
+  send('down', 'Space');
+  send('up', 'Space');
+  tick(1);
+  expect(player.on).toBe(true);
+  expect(game.jumpBuffer).toBeGreaterThan(0);
+
+  tick(1);
+  expect(player.on).toBe(false);
+  expect(player.vy).toBeCloseTo(
+    rules.player.shortJump + rules.player.fall.gravity * rules.step
+  );
+  tick(120);
+  expect(player.on).toBe(true);
+  expect(player.y).toBe(floor);
+});
+
+test('holding jump beyond the buffer does not auto-jump on landing', () => {
+  send('start');
+  const player = game.player;
+
+  airborne(player.x, player.y - 40);
+  player.coyote = 0;
+  send('down', 'Space');
+  tick(45);
+  expect(player.on).toBe(true);
+  send('down', 'Space', true);
+  tick(1);
+  expect(player.on).toBe(true);
+  jump();
+  tick(1);
+  expect(player.vy).toBeLessThan(0);
+});
+
+test('blur freezes both clocks and cancels a pending jump until fresh input', () => {
+  send('start');
+  const clock = game.clock;
+
+  send('down', 'Space');
+  send('blur');
+  send('clock', 1);
+  tick(120);
+  expect(game.mode).toBe('pause');
+  expect(game.clock).toBe(clock);
+  expect(game.time).toBe(0);
+  send('go');
+  send('clock', rules.step);
+  tick(1);
+  expect(game.clock).toBeCloseTo(clock + rules.step);
+  expect(game.time).toBe(rules.step);
+  expect(game.player.on).toBe(true);
+});
+
+test('audio controls work independently without resuming the paused game', () => {
+  send('start');
+  send('pause');
+  const { muted, musicOff } = game;
+
+  try {
+    send('down', 'KeyM');
+    send('down', 'KeyM', true);
+    expect(game.muted).toBe(!muted);
+    expect(game.musicOff).toBe(musicOff);
+    send('pointer', buttonAt(game.mode, 256, 148));
+    expect(game.musicOff).toBe(!musicOff);
+    expect(game.muted).toBe(!muted);
+    expect(game.mode).toBe('pause');
+  } finally {
+    game.muted = muted;
+    game.musicOff = musicOff;
+  }
+});
+
+test('a blocked gate points back to enemies and pays the life bonus only once', () => {
+  send('start');
+  game.player.x = game.gateX;
+  game.lives = 2;
+  tick(1);
+  expect(game.mode).toBe('play');
+  expect(currentHint(game.remaining)?.[0]).toBe(
+    '← ОСТАЛОСЬ СОПЕРНИКОВ: ' + game.remaining.length
+  );
+
+  game.enemies = [];
+  expect(currentHint(game.remaining)?.[0]).toBe('ВОРОТА ОТКРЫТЫ!  →');
+  tick(1);
+  expect(game.mode).toBe('clear');
+  send('finish');
+  tick(1);
+  expect(game.score).toBe(2 * rules.gate.pointsPerLife);
+});
+
+test('retry rolls back only the current world and restores its pickups', () => {
+  send('start');
+  send('coin', game.tokens[0]);
+  send('finish');
+  const score = game.score;
+
+  send('go');
+  const coin = game.tokens[0];
+
+  send('coin', coin);
+  expect(game.coins).toBe(2);
+  expect(game.score).toBeGreaterThan(score);
+  game.lives = 1;
+  send('damage', 'fall');
+  expect(game.mode).toBe('lost');
+  send('down', 'Enter');
+  expect(game.stage).toBe(1);
+  expect(game.score).toBe(score);
+  expect(game.coins).toBe(1);
+  expect(game.lives).toBe(rules.lives);
+  expect(game.tokens[0]).not.toBe(coin);
+  send('coin', game.tokens[0]);
+  expect(game.coins).toBe(2);
+});
+
+test('the boss warning replaces the hit count until the attack fires', () => {
+  send('start');
+  send('load', 2);
+  const arena = game.level.arena!;
+  const boss = game.boss!;
+
+  game.player.x = arena.trigger + 1;
+  boss.charge = arena.attack[1];
+  expect(currentHint(game.remaining)?.[0]).toBe(arena.hints[boss.hp - 1]);
+  tick(1);
+  expect(currentHint(game.remaining)?.[0]).toBe(arena.warning);
+  expect(game.shockwaves).toHaveLength(0);
+
+  boss.charge = arena.attack[0] - rules.step;
+  tick(1);
+  expect(game.shockwaves).toHaveLength(arena.waves.length);
+  expect(currentHint(game.remaining)?.[0]).toBe(arena.hints[boss.hp - 1]);
+});
+
 test('down is inert on land and dives during ascent, apex and descent', () => {
   send('start');
   send('down', 'ArrowDown');

@@ -15,11 +15,26 @@
     "check": "npm run lint && tsc --noEmit",
     "build": "npm run check && node scripts/build.ts",
     "build:mac": "npm run build && bash scripts/macos.sh",
-    "test": "npm run check && node --test tests/*.test.ts",
+    "test": "npm run check && npm run jest --",
+    "test:unit": "npm run jest -- tests/unit/",
+    "test:integration": "npm run jest -- --runTestsByPath tests/game.test.ts",
+    "jest": "node --experimental-vm-modules node_modules/jest/bin/jest.js",
     "test:mac": "npm run check && node scripts/build.ts --smoke && bash scripts/macos.sh test && dist/TipaSmoke.app/Contents/MacOS/TipaGribok"
+  },
+  "jest": {
+    "roots": [
+      "<rootDir>/tests"
+    ],
+    "extensionsToTreatAsEsm": [
+      ".ts"
+    ],
+    "transform": {},
+    "coverageProvider": "v8",
+    "coverageDirectory": "outputs/coverage"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@jest/globals": "30.5.2",
     "@rspack/core": "2.4.0",
     "@rspack/dev-server": "2.2.5",
     "@types/node": "24.13.6",
@@ -29,6 +44,7 @@
     "eslint-plugin-prettier": "5.5.7",
     "eslint-plugin-simple-import-sort": "12.1.1",
     "eslint-plugin-unicorn": "65.0.1",
+    "jest": "30.5.2",
     "prettier": "3.10.2",
     "typescript": "5.9.3",
     "typescript-eslint": "8.79.0"

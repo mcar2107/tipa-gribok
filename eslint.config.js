@@ -20,15 +20,7 @@ export default defineConfig(
       },
     },
     rules: {
-      '@typescript-eslint/no-floating-promises': [
-        'error',
-        {
-          // За завершением зарегистрированных тестов следит сам Node.js.
-          allowForKnownSafeCalls: [
-            { from: 'package', package: 'node:test', name: 'test' },
-          ],
-        },
-      ],
+      '@typescript-eslint/no-floating-promises': 'error',
       '@typescript-eslint/consistent-type-definitions': ['error', 'type'],
       'jsdoc/require-jsdoc': [
         'error',
