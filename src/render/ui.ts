@@ -1,9 +1,10 @@
-import { W, H, ink, white, gold, round, sin, pal } from '../constants.ts'
-import { g, box, bevel, oval, layer, blit, label } from './canvas.ts'
-import { marioIdle, hero, rival, sparkle, coin, hp, bonusIcon } from './sprites.ts'
-import { game } from '../game/state.ts'
-import { background, flower, ground, block, sign } from './background.ts'
-import { gem } from './course.ts'
+import { gold, H, ink, pal, round, sin, W, white } from '../constants.ts';
+import { game } from '../game/state.ts';
+
+import { background, block, flower, ground, sign } from './background.ts';
+import { bevel, blit, box, g, label, layer, oval } from './canvas.ts';
+import { gem } from './course.ts';
+import { bonusIcon, coin, hero, hp, marioIdle, rival, sparkle } from './sprites.ts';
 
 const letters = [
   [
@@ -105,29 +106,33 @@ const letters = [
     '1100011',
     '1100011',
   ],
-]
+];
 const logo = layer(438, 82, () => {
-  let pts: [number, number, number, boolean][] = [],
-    x = 9
-  for (let i of [5, 2, 6, 7, 0, 1, 2, 3, 4, 8]) {
-    if (i === 0) x += 14
-    let y = round(7 + 8 * ((x - 201) / 200) ** 2)
-    letters[i].forEach((row, j) =>
-      [...row].forEach((v, k) => {
-        if (+v) pts.push([x + k * 5, y + j * 5, j, letters[i][j - 1]?.[k] !== '1'])
-      }),
-    )
-    x += letters[i][0].length * 5 + 6
+  const pts: [number, number, number, boolean][] = [];
+  let x = 9;
+
+  for (const i of [5, 2, 6, 7, 0, 1, 2, 3, 4, 8]) {
+    if (i === 0) x += 14;
+    const y = round(7 + 8 * ((x - 201) / 200) ** 2);
+
+    letters[i].forEach((row, j) => {
+      return [...row].forEach((v, k) => {
+        if (+v) pts.push([x + k * 5, y + j * 5, j, letters[i][j - 1]?.[k] !== '1']);
+      });
+    });
+    x += letters[i][0].length * 5 + 6;
   }
-  for (let [r, dy, c] of [
+
+  for (const [r, dy, c] of [
     [5, 7, ink],
     [5, 0, ink],
     [3, 6, '#903045'],
     [3, 3, '#ce4630'],
     [2, 0, ink],
   ] as const)
-    for (let [a, b] of pts) bevel(a - r, b - r + dy, 5 + 2 * r, 5 + 2 * r, c, 2)
-  for (let [a, b, j, top] of pts) {
+    for (const [a, b] of pts) bevel(a - r, b - r + dy, 5 + 2 * r, 5 + 2 * r, c, 2);
+
+  for (const [a, b, j, top] of pts) {
     box(
       a,
       b,
@@ -143,90 +148,99 @@ const logo = layer(438, 82, () => {
         '#ffa017',
         '#ff8b1a',
         '#ff7527',
-      ][j],
-    )
-    if (top) box(a, b, 5, 2, white)
+      ][j]
+    );
+    if (top) box(a, b, 5, 2, white);
   }
-})
-function button(x: number, y: number, w: number, s: string, id = 'go') {
-  y -= game.hover === id ? 2 : 0
-  bevel(x - w / 2 - 2, y - 2, w + 4, 37, ink, 5)
-  bevel(x - w / 2, y, w, 33, '#881f3d', 4)
-  bevel(x - w / 2, y, w, 29, '#f94a28', 4)
-  box(x - w / 2 + 4, y, w - 8, 3, '#ffba52')
-  box(x - w / 2 + 3, y + 3, w - 6, 3, '#ff7b37')
-  box(x - w / 2 + 4, y + 25, w - 8, 3, '#de3027')
-  box(x - w / 2 + 4, y + 3, 6, 2, white)
-  label(s, x, y + 7, 2)
-}
-function icon(x: number, y: number, what: 'sound' | 'pause' | 'music') {
-  bevel(x, y, 23, 22, ink, 4)
-  bevel(x + 1, y + 1, 21, 18, game.hover === what ? '#725798' : '#383058', 3)
+});
+
+const button = (x: number, y: number, w: number, s: string, id = 'go') => {
+  y -= game.hover === id ? 2 : 0;
+  bevel(x - w / 2 - 2, y - 2, w + 4, 37, ink, 5);
+  bevel(x - w / 2, y, w, 33, '#881f3d', 4);
+  bevel(x - w / 2, y, w, 29, '#f94a28', 4);
+  box(x - w / 2 + 4, y, w - 8, 3, '#ffba52');
+  box(x - w / 2 + 3, y + 3, w - 6, 3, '#ff7b37');
+  box(x - w / 2 + 4, y + 25, w - 8, 3, '#de3027');
+  box(x - w / 2 + 4, y + 3, 6, 2, white);
+  label(s, x, y + 7, 2);
+};
+
+const icon = (x: number, y: number, what: 'sound' | 'pause' | 'music') => {
+  bevel(x, y, 23, 22, ink, 4);
+  bevel(x + 1, y + 1, 21, 18, game.hover === what ? '#725798' : '#383058', 3);
+
   if (what === 'music') {
-    const c = game.musicOff || game.muted ? '#918499' : gold
-    box(x + 8, y + 6, 2, 8, c)
-    box(x + 8, y + 5, 9, 3, c)
-    box(x + 15, y + 6, 2, 7, c)
-    oval(x + 7, y + 14, 2, 2, c)
-    oval(x + 14, y + 13, 2, 2, c)
+    const c = game.musicOff || game.muted ? '#918499' : gold;
+
+    box(x + 8, y + 6, 2, 8, c);
+    box(x + 8, y + 5, 9, 3, c);
+    box(x + 15, y + 6, 2, 7, c);
+    oval(x + 7, y + 14, 2, 2, c);
+    oval(x + 14, y + 13, 2, 2, c);
     if (game.musicOff || game.muted)
-      for (let i = 0; i < 14; i++) box(x + 4 + i, y + 16 - i, 2, 2, pal.s)
+      for (let i = 0; i < 14; i++) box(x + 4 + i, y + 16 - i, 2, 2, pal.s);
   } else if (what === 'pause') {
-    box(x + 7, y + 5, 3, 11, white)
-    box(x + 13, y + 5, 3, 11, white)
+    box(x + 7, y + 5, 3, 11, white);
+    box(x + 13, y + 5, 3, 11, white);
   } else {
-    box(x + 4, y + 9, 4, 5, white)
-    for (let i = 0; i < 5; i++) box(x + 7 + i, y + 9 - i, 1, 5 + i * 2, white)
+    box(x + 4, y + 9, 4, 5, white);
+    for (let i = 0; i < 5; i++) box(x + 7 + i, y + 9 - i, 1, 5 + i * 2, white);
+
     if (game.muted) {
       for (let i = 0; i < 5; i++) {
-        box(x + 14 + i, y + 9 + i, 1, 2, pal.s)
-        box(x + 18 - i, y + 9 + i, 1, 2, pal.s)
+        box(x + 14 + i, y + 9 + i, 1, 2, pal.s);
+        box(x + 18 - i, y + 9 + i, 1, 2, pal.s);
       }
     } else {
-      box(x + 14, y + 9, 1, 5, white)
-      box(x + 17, y + 8, 1, 7, white)
-      box(x + 16, y + 6, 1, 2, white)
-      box(x + 16, y + 15, 1, 2, white)
+      box(x + 14, y + 9, 1, 5, white);
+      box(x + 17, y + 8, 1, 7, white);
+      box(x + 16, y + 6, 1, 2, white);
+      box(x + 16, y + 15, 1, 2, white);
     }
   }
-}
-function keycap(x: number, y: number, s: string) {
-  let w = s.length * 6 + 9
-  bevel(x, y, w, 16, ink)
-  bevel(x + 1, y, w - 2, 15, '#c69895')
-  bevel(x + 1, y, w - 2, 12, white)
-  label(s, x + w / 2, y + 3, 1, ink, 'center', false)
-}
-export function controls(y: number) {
-  bevel(55, y - 5, 402, 26, ink, 5)
-  keycap(64, y, '↓')
-  label('ПАДЕНИЕ', 84, y + 4, 1, white, 'left', false)
-  g.save()
-  g.translate(38, 0)
-  keycap(106, y, '←')
-  keycap(123, y, '→')
-  label('БЕГ', 144, y + 4, 1, white, 'left', false)
-  keycap(180, y, 'ПРОБЕЛ')
-  label('ПРЫЖОК', 232, y + 4, 1, white, 'left', false)
-  keycap(287, y, 'ESC')
-  label('ПАУЗА', 320, y + 4, 1, white, 'left', false)
-  keycap(365, y, 'M')
-  label('ЗВУК', 386, y + 4, 1, white, 'left', false)
-  g.restore()
-}
-export function title() {
-  background(0)
-  for (let i of [0, 1, 2, 3]) block(i * 24 - 11, 149, i === 2)
-  for (let i of [0, 1, 2, 3]) block(429 + i * 24, 149, i === 1)
-  for (let i of [0, 1, 2])
-    for (let x of [1, -1])
+};
+
+const keycap = (x: number, y: number, s: string) => {
+  const w = s.length * 6 + 9;
+
+  bevel(x, y, w, 16, ink);
+  bevel(x + 1, y, w - 2, 15, '#c69895');
+  bevel(x + 1, y, w - 2, 12, white);
+  label(s, x + w / 2, y + 3, 1, ink, 'center', false);
+};
+
+export const controls = (y: number) => {
+  bevel(55, y - 5, 402, 26, ink, 5);
+  keycap(64, y, '↓');
+  label('ПАДЕНИЕ', 84, y + 4, 1, white, 'left', false);
+  g.save();
+  g.translate(38, 0);
+  keycap(106, y, '←');
+  keycap(123, y, '→');
+  label('БЕГ', 144, y + 4, 1, white, 'left', false);
+  keycap(180, y, 'ПРОБЕЛ');
+  label('ПРЫЖОК', 232, y + 4, 1, white, 'left', false);
+  keycap(287, y, 'ESC');
+  label('ПАУЗА', 320, y + 4, 1, white, 'left', false);
+  keycap(365, y, 'M');
+  label('ЗВУК', 386, y + 4, 1, white, 'left', false);
+  g.restore();
+};
+
+export const title = () => {
+  background(0);
+  for (const i of [0, 1, 2, 3]) block(i * 24 - 11, 149, i === 2);
+  for (const i of [0, 1, 2, 3]) block(429 + i * 24, 149, i === 1);
+  for (const i of [0, 1, 2])
+    for (const x of [1, -1])
       coin(
         x > 0 ? 13 + 24 * i : 499 - 24 * i,
         129 + sin(game.clock * 4 + i) * 2,
-        game.clock + i * 0.12,
-      )
-  ground(-3, 232, 518)
-  for (let [x, h] of [
+        game.clock + i * 0.12
+      );
+  ground(-3, 232, 518);
+  for (const [x, h] of [
     [8, 17],
     [26, 11],
     [87, 12],
@@ -238,16 +252,17 @@ export function title() {
     [489, 10],
     [502, 20],
   ])
-    flower(x, 232, h, x % 2 ? white : '#ff7694')
-  sign(438, 232)
-  oval(126, 232, 23, 3, '#217b43')
-  oval(386, 232, 22, 3, '#217b43')
-  hero(126, 232, 2, 1)
-  rival(386, 232, 2)
-  arrow(126, 171 + round(sin(game.clock * 5) * 2))
-  let bob = round(sin(game.clock * 2) * 2)
-  blit(logo, 37, 35 + bob)
-  for (let [x, y] of [
+    flower(x, 232, h, x % 2 ? white : '#ff7694');
+  sign(438, 232);
+  oval(126, 232, 23, 3, '#217b43');
+  oval(386, 232, 22, 3, '#217b43');
+  hero(126, 232, 2, 1);
+  rival(386, 232, 2);
+  arrow(126, 171 + round(sin(game.clock * 5) * 2));
+  const bob = round(sin(game.clock * 2) * 2);
+
+  blit(logo, 37, 35 + bob);
+  for (const [x, y] of [
     [28, 78],
     [111, 111],
     [358, 36],
@@ -255,76 +270,102 @@ export function title() {
     [396, 113],
     [157, 39],
   ])
-    sparkle(x, y + bob, 1 + Number(sin(game.clock * 4 + x) > 0.15))
-  button(256, 137, 134, '▶ ИГРАТЬ')
-  controls(257)
+    sparkle(x, y + bob, 1 + Number(sin(game.clock * 4 + x) > 0.15));
+  button(256, 137, 134, '▶ ИГРАТЬ');
+  controls(257);
+
   if (game.best) {
-    coin(21, 21, null)
-    label('РЕКОРД ' + game.best, 34, 17, 1, white, 'left')
+    coin(21, 21, null);
+    label('РЕКОРД ' + game.best, 34, 17, 1, white, 'left');
   }
-  icon(446, 10, 'music')
-  icon(477, 10, 'sound')
-}
-export function arrow(x: number, y: number) {
-  for (let i = 0; i < 8; i++) box(x - 8 + i, y + i, 17 - i * 2, 2, ink)
-  for (let i = 0; i < 5; i++) box(x - 5 + i, y + 1 + i, 11 - i * 2, 1, gold)
-}
-export function hud(left: number) {
-  bevel(11, 10, 119, 23, ink, 4)
-  for (let i = 0; i < 3; i++) hp(16 + i * 19, 14, i < game.lives)
-  coin(84, 21, null)
-  label(String(game.coins).padStart(2, '0'), 94, 14, 2, white, 'left', false)
+
+  icon(446, 10, 'music');
+  icon(477, 10, 'sound');
+};
+
+export const arrow = (x: number, y: number) => {
+  for (let i = 0; i < 8; i++) box(x - 8 + i, y + i, 17 - i * 2, 2, ink);
+  for (let i = 0; i < 5; i++) box(x - 5 + i, y + 1 + i, 11 - i * 2, 1, gold);
+};
+
+export const hud = (left: number) => {
+  bevel(11, 10, 119, 23, ink, 4);
+  for (let i = 0; i < 3; i++) hp(16 + i * 19, 14, i < game.lives);
+  coin(84, 21, null);
+  label(String(game.coins).padStart(2, '0'), 94, 14, 2, white, 'left', false);
+
   if (game.player.shield) {
-    bonusIcon(142, 21, 'shield')
-    label(String(game.player.shield), 153, 18)
+    bonusIcon(142, 21, 'shield');
+    label(String(game.player.shield), 153, 18);
   }
+
   if (game.player.wings) {
-    bonusIcon(169, 21, 'wings')
-    label(String(Math.ceil(game.player.wings)), 185, 18)
+    bonusIcon(169, 21, 'wings');
+    label(String(Math.ceil(game.player.wings)), 185, 18);
   }
-  bevel(202, 10, 108, 23, ink, 4)
-  label('МИР ' + (game.stage + 1), 211, 18, 1, white, 'left', false)
-  g.drawImage(marioIdle, 0, 0, 15, 14, 255, 14, 15, 14)
-  label(game.enemies.length - left + '/' + game.enemies.length, 290, 18, 1, gold, 'center', false)
-  gem(326, 21)
-  label(game.found + '/3', 349, 18, 1, white)
-  label(String(game.score).padStart(6, '0'), 435, 14, 2, white, 'right')
-  icon(446, 10, 'sound')
-  icon(477, 10, 'pause')
-}
-export function banner(s: string, y: number, col = white) {
-  let w = s.length * 6 + 17
-  bevel(256 - w / 2, y, w, 21, ink, 4)
-  label(s, 256, y + 7, 1, col, 'center', false)
-}
+
+  bevel(202, 10, 108, 23, ink, 4);
+  label('МИР ' + (game.stage + 1), 211, 18, 1, white, 'left', false);
+  g.drawImage(marioIdle, 0, 0, 15, 14, 255, 14, 15, 14);
+  label(
+    game.enemies.length - left + '/' + game.enemies.length,
+    290,
+    18,
+    1,
+    gold,
+    'center',
+    false
+  );
+  gem(326, 21);
+  label(game.found + '/3', 349, 18, 1, white);
+  label(String(game.score).padStart(6, '0'), 435, 14, 2, white, 'right');
+  icon(446, 10, 'sound');
+  icon(477, 10, 'pause');
+};
+
+export const banner = (s: string, y: number, col = white) => {
+  const w = s.length * 6 + 17;
+
+  bevel(256 - w / 2, y, w, 21, ink, 4);
+  label(s, 256, y + 7, 1, col, 'center', false);
+};
+
 const prompts = {
   pause: ['ПАУЗА', 'ПРОДОЛЖИТЬ'],
   lost: ['УПС!', 'ЕЩЁ РАЗ'],
   clear: ['МИР ПРОЙДЕН', 'ДАЛЬШЕ'],
   win: ['ПОБЕДА!', 'СНАЧАЛА'],
-}
-export function overlay() {
-  box(0, 0, W, H, 'rgba(22,13,53,.48)')
-  bevel(110, 53, 292, 186, ink, 8)
-  bevel(113, 56, 286, 177, '#f59a4c', 7)
-  bevel(115, 58, 282, 172, '#fff1a7', 6)
-  bevel(118, 61, 276, 166, '#392751', 5)
-  if (game.mode === 'title' || game.mode === 'play') return
-  const [heading, action] = prompts[game.mode]
-  label(heading, 256, 80, 3, gold)
-  label(game.mode === 'pause' ? game.level.name : 'СЧЁТ ' + game.score, 256, 117, 2, white)
-  button(256, 151, 174, '▶ ' + action)
+};
+
+export const overlay = () => {
+  box(0, 0, W, H, 'rgba(22,13,53,.48)');
+  bevel(110, 53, 292, 186, ink, 8);
+  bevel(113, 56, 286, 177, '#f59a4c', 7);
+  bevel(115, 58, 282, 172, '#fff1a7', 6);
+  bevel(118, 61, 276, 166, '#392751', 5);
+  if (game.mode === 'title' || game.mode === 'play') return;
+  const [heading, action] = prompts[game.mode];
+
+  label(heading, 256, 80, 3, gold);
+  label(
+    game.mode === 'pause' ? game.level.name : 'СЧЁТ ' + game.score,
+    256,
+    117,
+    2,
+    white
+  );
+  button(256, 151, 174, '▶ ' + action);
   if (game.mode === 'pause') {
-    icon(446, 10, 'music')
-    icon(477, 10, 'sound')
+    icon(446, 10, 'music');
+    icon(477, 10, 'sound');
     label(
       'N  МУЗЫКА ' + (game.musicOff ? 'ВЫКЛ' : 'ВКЛ'),
       256,
       140,
       1,
-      game.hover === 'music' ? gold : white,
-    )
-    label('R  ЗАНОВО', 199, 202, 1, game.hover === 'restart' ? gold : white)
-    label('В МЕНЮ', 324, 202, 1, game.hover === 'menu' ? gold : white)
-  } else label('РЕКОРД ' + game.best, 256, 203, 1, gold)
-}
+      game.hover === 'music' ? gold : white
+    );
+    label('R  ЗАНОВО', 199, 202, 1, game.hover === 'restart' ? gold : white);
+    label('В МЕНЮ', 324, 202, 1, game.hover === 'menu' ? gold : white);
+  } else label('РЕКОРД ' + game.best, 256, 203, 1, gold);
+};

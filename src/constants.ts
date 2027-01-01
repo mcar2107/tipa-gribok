@@ -2,14 +2,18 @@ export const W = 512,
   H = 288,
   ink = '#281933',
   white = '#fffbe7',
-  gold = '#ffca29'
+  gold = '#ffca29';
+
 export const round = Math.round,
   abs = Math.abs,
   sin = Math.sin,
   cos = Math.cos,
   min = Math.min,
   max = Math.max,
-  clamp = (x: number, a: number, b: number) => min(b, max(a, x))
+  clamp = (x: number, a: number, b: number) => {
+    return min(b, max(a, x));
+  };
+
 export const pal: Record<string, string> = {
   k: ink,
   r: '#f33935',
@@ -30,5 +34,5 @@ export const pal: Record<string, string> = {
   m: '#ab8bff',
   i: '#e6d6ff',
   e: '#fe8c26',
-}
-export const marioHeight = 28
+};
+export const marioHeight = 28;

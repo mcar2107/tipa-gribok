@@ -1,6 +1,7 @@
-import { rspack } from '@rspack/core'
-import { RspackDevServer } from '@rspack/dev-server'
-import { config } from './rspack.ts'
+import { rspack } from '@rspack/core';
+import { RspackDevServer } from '@rspack/dev-server';
+
+import { config } from './rspack.ts';
 
 const compiler = rspack({
   ...config,
@@ -11,7 +12,7 @@ const compiler = rspack({
   },
   devtool: 'cheap-module-source-map',
   plugins: [new rspack.HtmlRspackPlugin({ template: './index.html' })],
-})
+});
 const server = new RspackDevServer(
   {
     host: '127.0.0.1',
@@ -20,6 +21,7 @@ const server = new RspackDevServer(
     hot: 'only',
     liveReload: false,
   },
-  compiler,
-)
-await server.start()
+  compiler
+);
+
+await server.start();

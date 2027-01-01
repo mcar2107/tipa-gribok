@@ -1,4 +1,4 @@
-import type { Configuration } from '@rspack/core'
+import type { Configuration } from '@rspack/core';
 
 export const config: Configuration = {
   entry: './src/main.ts',
@@ -15,8 +15,12 @@ export const config: Configuration = {
         test: /\.mp3$/,
         type: 'asset/inline',
         // Web Audio decodes raw base64 without the data URL prefix.
-        generator: { dataUrl: (content: Buffer) => content.toString('base64') },
+        generator: {
+          dataUrl: (content: Buffer) => {
+            return content.toString('base64');
+          },
+        },
       },
     ],
   },
-}
+};

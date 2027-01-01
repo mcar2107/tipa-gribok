@@ -1,39 +1,52 @@
-import { ink, white, round } from '../constants.ts'
-export const screenEl = document.querySelector('canvas')!
-export let g = screenEl.getContext('2d')!
-g.imageSmoothingEnabled = false
-export function box(x: number, y: number, w: number, h: number, c: string) {
-  g.fillStyle = c
-  g.fillRect(round(x), round(y), round(w), round(h))
-}
-export function bevel(x: number, y: number, w: number, h: number, c: string, r = 2) {
-  box(x + r, y, w - 2 * r, h, c)
-  box(x, y + r, w, h - 2 * r, c)
-  if (r > 1) box(x + 1, y + 1, w - 2, h - 2, c)
-}
-export function oval(x: number, y: number, a: number, b: number, c: string) {
+import { ink, round, white } from '../constants.ts';
+export const screenEl = document.querySelector('canvas')!;
+export let g = screenEl.getContext('2d')!;
+g.imageSmoothingEnabled = false;
+
+export const box = (x: number, y: number, w: number, h: number, c: string) => {
+  g.fillStyle = c;
+  g.fillRect(round(x), round(y), round(w), round(h));
+};
+
+export const bevel = (x: number, y: number, w: number, h: number, c: string, r = 2) => {
+  box(x + r, y, w - 2 * r, h, c);
+  box(x, y + r, w, h - 2 * r, c);
+  if (r > 1) box(x + 1, y + 1, w - 2, h - 2, c);
+};
+
+export const oval = (x: number, y: number, a: number, b: number, c: string) => {
   for (let i = -b; i <= b; i++) {
-    let dx = round(a * Math.sqrt(1 - (i * i) / (b + 0.3) ** 2))
-    box(x - dx, y + i, 2 * dx + 1, 1, c)
+    const dx = round(a * Math.sqrt(1 - (i * i) / (b + 0.3) ** 2));
+
+    box(x - dx, y + i, 2 * dx + 1, 1, c);
   }
-}
-export function seed(s: number) {
-  return () => (s = (Math.imul(1664525, s) + 1013904223) >>> 0) / 4294967296
-}
-export function layer(w: number, h: number, fn: () => void) {
-  const el = document.createElement('canvas')
-  el.width = w
-  el.height = h
-  let old = g
-  g = el.getContext('2d')!
-  g.imageSmoothingEnabled = false
-  fn()
-  g = old
-  return el
-}
-export function blit(el: HTMLCanvasElement, x: number, y: number) {
-  g.drawImage(el, round(x), round(y))
-}
+};
+
+export const seed = (s: number) => {
+  return () => {
+    return (s = (Math.imul(1664525, s) + 1013904223) >>> 0) / 4294967296;
+  };
+};
+
+export const layer = (w: number, h: number, fn: () => void) => {
+  const el = document.createElement('canvas');
+
+  el.width = w;
+  el.height = h;
+  const old = g;
+
+  g = el.getContext('2d')!;
+  g.imageSmoothingEnabled = false;
+  fn();
+  g = old;
+
+  return el;
+};
+
+export const blit = (el: HTMLCanvasElement, x: number, y: number) => {
+  g.drawImage(el, round(x), round(y));
+};
+
 const specs: Record<string, string> = {
   А: '0e11111f111111',
   Б: '1f10101e11111e',
@@ -98,29 +111,38 @@ const specs: Record<string, string> = {
   '▶': '10181c1e1c1810',
   '•': '0000040e040000',
   ' ': '00000000000000',
-}
-function glyph(s: string, x: number, y: number, z: number, c: string) {
+};
+
+const glyph = (s: string, x: number, y: number, z: number, c: string) => {
   for (let k = 0; k < s.length; k++) {
-    const f = specs[s[k]] || specs['?']
+    const f = specs[s[k]] || specs['?'];
+
     for (let j = 0; j < 7; j++) {
-      let v = parseInt(f.slice(j * 2, j * 2 + 2), 16)
-      for (let i = 0; i < 5; i++) if (v & (16 >> i)) box(x + (k * 6 + i) * z, y + j * z, z, z, c)
+      const v = parseInt(f.slice(j * 2, j * 2 + 2), 16);
+
+      for (let i = 0; i < 5; i++)
+        if (v & (16 >> i)) box(x + (k * 6 + i) * z, y + j * z, z, z, c);
     }
   }
-}
-export function label(
+};
+
+export const label = (
   s: string,
   x: number,
   y: number,
   z = 1,
   c = white,
   align = 'center',
-  edge = true,
-) {
-  const w = (s.length * 6 - 1) * z
-  x = round(x - (align === 'center' ? w / 2 : align === 'right' ? w : 0))
+  edge = true
+) => {
+  const w = (s.length * 6 - 1) * z;
+
+  x = round(x - (align === 'center' ? w / 2 : align === 'right' ? w : 0));
+
   if (edge) {
-    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 2; j++) glyph(s, x + i, y + j, z, ink)
+    for (let i = -1; i <= 1; i++)
+      for (let j = -1; j <= 2; j++) glyph(s, x + i, y + j, z, ink);
   }
-  glyph(s, x, y, z, c)
-}
+
+  glyph(s, x, y, z, c);
+};

@@ -1,4 +1,4 @@
-import type { Level } from './types.ts'
+import type { Level } from './types.ts';
 export const levels: Level[] = [
   {
     name: 'ПРУЖИННЫЙ ЛУГ',
@@ -155,4 +155,4 @@ export const levels: Level[] = [
       [1698, 72],
     ],
   },
-]
+];
