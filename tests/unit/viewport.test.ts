@@ -28,6 +28,22 @@ test.each([
   expect(buttonAt('pause', width / 2 + 68, height / 2 + 58, view)).toBe('quit');
 });
 
+test.each([
+  [568, 320],
+  [844, 390],
+  [1024, 768],
+])('touch zoom keeps the frame proportional and buttons aligned at %i × %i', (w, h) => {
+  const view = viewport(w, h, true);
+  const { width, height } = view;
+
+  expect(viewport(w, h).height / height).toBeCloseTo(1.11, 2);
+  expect(Math.abs(width - (height * w) / h)).toBeLessThan(1);
+  expect(width).toBeGreaterThanOrEqual(460);
+  expect(buttonAt('title', width / 2, height / 2 + 9, view)).toBe('go');
+  expect(buttonAt('play', width - 24, 20, view)).toBe('pause');
+  expect(buttonAt('pause', width / 2, height / 2 + 23, view)).toBe('go');
+});
+
 test('the camera reaches both ends of a level on narrow and wide screens', () => {
   const world = 2190;
 

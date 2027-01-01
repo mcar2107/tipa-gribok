@@ -305,12 +305,37 @@ export const controls = () => {
   g.restore();
 };
 
-export const title = () => {
+const titleBackground = () => {
   g.save();
   g.translate(0, view.top);
   background(0);
   ground(-3, 232, view.width + 6);
   g.restore();
+};
+
+export const rotatePrompt = () => {
+  titleBackground();
+  g.save();
+  g.translate(round(view.width / 2), round(view.height / 2));
+  bevel(-72, -96, 144, 78, ink, 9);
+  bevel(-69, -93, 138, 70, white, 7);
+  bevel(-64, -66, 3, 16, ink, 1);
+  oval(62, -58, 4, 4, ink);
+  oval(62, -58, 2, 2, white);
+  bevel(-56, -89, 112, 62, ink, 4);
+  bevel(-53, -86, 106, 56, '#66d7ff');
+  box(-53, -39, 106, 9, '#39ae40');
+  box(-53, -39, 106, 4, '#b8f846');
+  hero(0, -39, 2, 1);
+  coin(34, -60, null);
+  sparkle(-35, -68, 2, white);
+  label('ПОВЕРНИ ЭКРАН', 0, 6, 3, gold);
+  label('ГОРИЗОНТАЛЬНО', 0, 39, 2);
+  g.restore();
+};
+
+export const title = () => {
+  titleBackground();
   g.save();
   g.translate(0, view.dy);
   for (const i of [0, 1, 2, 3]) block(i * 24 - 11, 149, i === 2);

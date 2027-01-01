@@ -2,13 +2,19 @@ import { ink, round, white } from '../constants.ts';
 import { viewport } from '../viewport.ts';
 
 export const screenEl = document.querySelector('canvas')!;
+export const touchScreen = matchMedia('(pointer: coarse)');
+
+export const needsRotation = () => {
+  return touchScreen.matches && screenEl.clientWidth < screenEl.clientHeight;
+};
+
 export let g = screenEl.getContext('2d')!;
 g.imageSmoothingEnabled = false;
 
 export let view = viewport(screenEl.width, screenEl.height);
 
 export const fitCanvas = () => {
-  const next = viewport(screenEl.clientWidth, screenEl.clientHeight);
+  const next = viewport(screenEl.clientWidth, screenEl.clientHeight, touchScreen.matches);
 
   if (
     view.width === next.width &&

@@ -7,10 +7,19 @@ import type { Enemy, Level, Mode } from '../game/types.ts';
 import { cameraLeft } from '../viewport.ts';
 
 import { background, block, flower, ground, river, scenery, sign } from './background.ts';
-import { box, fitCanvas, g, label, oval, view } from './canvas.ts';
+import { box, fitCanvas, g, label, needsRotation, oval, view } from './canvas.ts';
 import { drawCourse, gate } from './course.ts';
 import { bonusIcon, coin, hero, hp, rival, sparkle } from './sprites.ts';
-import { arrow, banner, controls, hud, overlay, title, touchControls } from './ui.ts';
+import {
+  arrow,
+  banner,
+  controls,
+  hud,
+  overlay,
+  rotatePrompt,
+  title,
+  touchControls,
+} from './ui.ts';
 
 const terrain = (camera: number) => {
   for (const [a, b, y] of game.level.land) {
@@ -176,5 +185,6 @@ export const draw = () => {
   }
 
   send('sync');
+  if (needsRotation()) return rotatePrompt();
   for (const layer of screens[game.mode]) layer();
 };

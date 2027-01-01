@@ -2,7 +2,7 @@ import { send } from './game/machine.ts';
 import { rules } from './game/rules.ts';
 import { buttonAt, touchAt } from './game/screens.ts';
 import { game } from './game/state.ts';
-import { screenEl, view } from './render/canvas.ts';
+import { needsRotation, screenEl, touchScreen, view } from './render/canvas.ts';
 import { draw } from './render/scene.ts';
 import { setMusic } from './audio.ts';
 import { min } from './constants.ts';
@@ -10,7 +10,7 @@ import { readPad } from './gamepad.ts';
 import { tracks } from './soundtrack.ts';
 
 const defaultDevice = () => {
-  return matchMedia('(pointer: coarse)').matches ? 'touch' : 'keyboard';
+  return touchScreen.matches ? 'touch' : 'keyboard';
 };
 
 const position = (e: PointerEvent) => {
@@ -29,6 +29,7 @@ const targetAt = ({ x, y, width, height }: ReturnType<typeof position>) => {
 };
 
 screenEl.onpointermove = (e) => {
+  if (needsRotation()) return;
   const point = position(e);
 
   if (game.pointers.has(e.pointerId)) {
@@ -47,6 +48,7 @@ screenEl.onpointerleave = () => {
 };
 
 screenEl.onpointerdown = (e) => {
+  if (needsRotation()) return;
   if (e.pointerType === 'touch') send('device', 'touch');
   if (e.isTrusted) screenEl.setPointerCapture(e.pointerId);
   const point = position(e);
@@ -62,6 +64,7 @@ const lift = (e: PointerEvent) => {
 };
 
 window.onpointerup = (e) => {
+  if (needsRotation()) return;
   // Touch and pen activate Web Audio on release, unlike a mouse press.
   if (e.pointerType !== 'mouse') send('unlock');
 
@@ -78,7 +81,7 @@ window.onpointerup = (e) => {
 window.onpointercancel = screenEl.onlostpointercapture = lift;
 
 window.onkeydown = (e) => {
-  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (needsRotation() || e.metaKey || e.ctrlKey || e.altKey) return;
   e.preventDefault();
   send('device', 'keyboard');
   send('unlock');
@@ -107,15 +110,20 @@ document.onvisibilitychange = () => {
 };
 
 let frame: number;
+let rotating = false;
 let last = 0,
   acc = 0;
 
 const loop = (stamp: number) => {
   const elapsed = min(0.08, (stamp - last) / 1000);
   const pad = readPad();
+  const rotate = needsRotation();
+
+  if (rotate && !rotating) onBlur();
+  rotating = rotate;
 
   if (pad || game.padKeys) {
-    send('pad', pad, document.hasFocus() && !document.hidden);
+    send('pad', pad, !rotate && document.hasFocus() && !document.hidden);
     if (!pad && game.device === 'gamepad') send('device', defaultDevice());
   }
 
