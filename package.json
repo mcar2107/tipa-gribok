@@ -1,0 +1,22 @@
+{
+  "name": "tipa-gribok",
+  "private": true,
+  "type": "module",
+  "version": "1.4.0",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "check": "tsc --noEmit",
+    "build": "npm run check && node scripts/build.ts",
+    "build:mac": "npm run build && bash scripts/macos.sh",
+    "test": "npm run check && node --test tests/*.test.ts",
+    "test:mac": "npm run check && node scripts/build.ts --smoke && bash scripts/macos.sh test && dist/TipaSmoke.app/Contents/MacOS/TipaGribok"
+  },
+  "devDependencies": {
+    "@types/node": "24.13.6",
+    "esbuild": "0.25.12",
+    "prettier": "3.6.2",
+    "typescript": "5.9.3"
+  }
+}

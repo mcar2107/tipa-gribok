@@ -1,0 +1,126 @@
+import { ink, white, round } from '../constants.ts'
+export const screenEl = document.querySelector('canvas')!
+export let g = screenEl.getContext('2d')!
+g.imageSmoothingEnabled = false
+export function box(x: number, y: number, w: number, h: number, c: string) {
+  g.fillStyle = c
+  g.fillRect(round(x), round(y), round(w), round(h))
+}
+export function bevel(x: number, y: number, w: number, h: number, c: string, r = 2) {
+  box(x + r, y, w - 2 * r, h, c)
+  box(x, y + r, w, h - 2 * r, c)
+  if (r > 1) box(x + 1, y + 1, w - 2, h - 2, c)
+}
+export function oval(x: number, y: number, a: number, b: number, c: string) {
+  for (let i = -b; i <= b; i++) {
+    let dx = round(a * Math.sqrt(1 - (i * i) / (b + 0.3) ** 2))
+    box(x - dx, y + i, 2 * dx + 1, 1, c)
+  }
+}
+export function seed(s: number) {
+  return () => (s = (Math.imul(1664525, s) + 1013904223) >>> 0) / 4294967296
+}
+export function layer(w: number, h: number, fn: () => void) {
+  const el = document.createElement('canvas')
+  el.width = w
+  el.height = h
+  let old = g
+  g = el.getContext('2d')!
+  g.imageSmoothingEnabled = false
+  fn()
+  g = old
+  return el
+}
+export function blit(el: HTMLCanvasElement, x: number, y: number) {
+  g.drawImage(el, round(x), round(y))
+}
+const specs: Record<string, string> = {
+  А: '0e11111f111111',
+  Б: '1f10101e11111e',
+  В: '1e11111e11111e',
+  Г: '1f101010101010',
+  Д: '0f090909091f11',
+  Е: '1f10101e10101f',
+  Ё: '0a001f101e101f',
+  Ж: '1515150e151515',
+  З: '1e01010e01011e',
+  И: '11111315191111',
+  Й: '0a041113151911',
+  К: '11121418141211',
+  Л: '0f090909090919',
+  М: '111b1515111111',
+  Н: '1111111f111111',
+  О: '0e11111111110e',
+  П: '1f111111111111',
+  Р: '1e11111e101010',
+  С: '0f10101010100f',
+  Т: '1f040404040404',
+  У: '1111110f01010e',
+  Ф: '040e1515150e04',
+  Х: '11110a040a1111',
+  Ц: '12121212121f01',
+  Ч: '1111110f010101',
+  Ш: '1515151515151f',
+  Щ: '15151515151f01',
+  Ъ: '1810101e11111e',
+  Ы: '1111111d15151d',
+  Ь: '1010101e11111e',
+  Э: '1e01010f01011e',
+  Ю: '1215151d151512',
+  Я: '0f11110f050911',
+  '0': '0e11131519110e',
+  '1': '040c040404040e',
+  '2': '0e11010204081f',
+  '3': '1e01010e01011e',
+  '4': '02060a121f0202',
+  '5': '1f10101e01011e',
+  '6': '0e10101e11110e',
+  '7': '1f010204040404',
+  '8': '0e11110e11110e',
+  '9': '0e11110f01010e',
+  '!': '04040404040004',
+  '?': '0e110102040004',
+  '-': '0000000e000000',
+  '+': '0004041f040400',
+  '/': '01010204081010',
+  ':': '00040000000400',
+  '.': '00000000000004',
+  '×': '000a040a000000',
+  E: '1f10101e10101f',
+  S: '0f10100e01011e',
+  C: '0f10101010100f',
+  N: '11191915131311',
+  M: '111b1515111111',
+  R: '1e11111e141211',
+  '←': '0004081f080400',
+  '↓': '04040404150e04',
+  '→': '0004021f020400',
+  '▶': '10181c1e1c1810',
+  '•': '0000040e040000',
+  ' ': '00000000000000',
+}
+function glyph(s: string, x: number, y: number, z: number, c: string) {
+  for (let k = 0; k < s.length; k++) {
+    const f = specs[s[k]] || specs['?']
+    for (let j = 0; j < 7; j++) {
+      let v = parseInt(f.slice(j * 2, j * 2 + 2), 16)
+      for (let i = 0; i < 5; i++) if (v & (16 >> i)) box(x + (k * 6 + i) * z, y + j * z, z, z, c)
+    }
+  }
+}
+export function label(
+  s: string,
+  x: number,
+  y: number,
+  z = 1,
+  c = white,
+  align = 'center',
+  edge = true,
+) {
+  const w = (s.length * 6 - 1) * z
+  x = round(x - (align === 'center' ? w / 2 : align === 'right' ? w : 0))
+  if (edge) {
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 2; j++) glyph(s, x + i, y + j, z, ink)
+  }
+  glyph(s, x, y, z, c)
+}
