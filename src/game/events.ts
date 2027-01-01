@@ -1,6 +1,6 @@
 import type { fx } from '../audio.ts';
 
-import type { Command } from './screens.ts';
+import type { Command, Device, TouchKey } from './screens.ts';
 import type {
   Collectible,
   Enemy,
@@ -30,7 +30,23 @@ type Events = {
   /**
    * Press a button or tap the playfield.
    */
-  pointer: [command: Command | ''];
+  pointer: [command: Command | '', id?: number, key?: TouchKey | ''];
+  /**
+   * Move a held finger between on-screen buttons.
+   */
+  slide: [id: number, key: TouchKey | ''];
+  /**
+   * End or cancel a pointer contact.
+   */
+  lift: [id: number];
+  /**
+   * Choose the controls shown in the interface.
+   */
+  device: [device: Device];
+  /**
+   * Buttons held on a standard controller, or null on disconnect.
+   */
+  pad: [keys: Set<string> | null, focused?: boolean];
   /**
    * Return to the title screen.
    */
@@ -68,11 +84,11 @@ type Events = {
    */
   blur: [];
   /**
-   * Physical key pressed.
+   * Physical or virtual key pressed.
    */
   down: [code: string, repeat?: boolean];
   /**
-   * Physical key released.
+   * Physical or virtual key released.
    */
   up: [code: string];
   /**

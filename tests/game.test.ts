@@ -583,3 +583,107 @@ test('a new final world takes its bonuses, gem count and arena from the level da
     send('start');
   }
 });
+
+test('two fingers run and jump independently, then slide to dive and turn', () => {
+  send('start');
+  send('pointer', '', 1, 'TouchRight');
+  tick(10);
+  send('pointer', '', 2, 'TouchJump');
+  tick(12);
+  expect(game.player.vx).toBeGreaterThan(0);
+  expect(game.player.vy).toBeLessThan(0);
+  send('slide', 2, 'TouchDive');
+  expect(game.player.diving).toBe(true);
+  send('lift', 2);
+  expect(game.keys).toEqual(new Set(['TouchRight']));
+  send('slide', 1, 'TouchLeft');
+  tick(24);
+  expect(game.player.vx).toBeLessThan(0);
+  send('slide', 1, '');
+  tick(24);
+  expect(game.player.vx).toBe(0);
+  send('lift', 1);
+  send('slide', 1, 'TouchRight');
+  expect(game.keys.size).toBe(0);
+});
+
+test('releasing a pointer preserves other fingers and physical keys', () => {
+  send('start');
+  send('down', 'Space');
+  send('pointer', '', 1);
+  send('pointer', '', 2, 'TouchJump');
+  send('lift', 1);
+  expect(game.keys).toEqual(new Set(['Space', 'TouchJump']));
+  send('lift', 2);
+  expect(game.keys).toEqual(new Set(['Space']));
+  send('pointer', '', 3, 'TouchRight');
+  send('pointer', 'pause', 4);
+  expect(game.mode).toBe('pause');
+  expect(game.pointers.size).toBe(0);
+  send('go');
+  send('slide', 3, 'TouchLeft');
+  tick(1);
+  expect(game.player.vx).toBe(0);
+  expect(game.player.on).toBe(true);
+});
+
+test('controller buttons trigger once, with pause taking priority over jump', () => {
+  send('menu');
+  send('pad', new Set(['PadJump']));
+  send('pad', new Set(['PadJump']));
+  tick(2);
+  expect(game.mode).toBe('play');
+  expect(game.player.on).toBe(true);
+  send('pad', new Set(['PadRight']));
+  tick(25);
+  send('pad', new Set(['PadRight', 'PadJump']));
+  tick(97);
+  expect(game.enemies[0].hp).toBe(0);
+  send('pad', new Set());
+  send('pad', new Set(['PadPause', 'PadJump']));
+  send('pad', new Set(['PadPause', 'PadJump']));
+  expect(game.mode).toBe('pause');
+  expect(game.keys.size).toBe(0);
+  send('pad', new Set(['PadRestart']));
+  expect(game.mode).toBe('play');
+  expect(game.enemies[0].hp).toBe(1);
+  send('pad', new Set(['PadPause']));
+  send('pad', new Set(['PadQuit']));
+  expect(game.mode).toBe('title');
+  send('pad', null);
+});
+
+test('controller input is ignored in the background and disconnection pauses play', () => {
+  send('start');
+  send('pad', new Set(['PadJump']));
+  tick(10);
+  send('pad', new Set(['PadDive']));
+  expect(game.player.diving).toBe(true);
+  send('blur');
+  send('pad', new Set(['PadJump']), false);
+  send('pad', new Set(['PadJump']));
+  expect(game.mode).toBe('pause');
+  send('pad', new Set());
+  send('pad', new Set(['PadPause']));
+  expect(game.mode).toBe('play');
+  send('pad', new Set(['PadLeft']));
+  tick(12);
+  expect(game.player.vx).toBeLessThan(0);
+  send('pad', null);
+  expect(game.mode).toBe('pause');
+  expect(game.keys.size).toBe(0);
+});
+
+test('a held stick moves after Start without immediately pausing again', () => {
+  send('menu');
+  send('pad', new Set(['PadRight']));
+  send('pad', new Set(['PadPause', 'PadRight']));
+  send('pad', new Set(['PadPause', 'PadRight']));
+  tick(10);
+  expect(game.mode).toBe('play');
+  expect(game.player.x).toBeGreaterThan(rules.player.spawnX);
+  send('down', 'ArrowRight');
+  send('pad', new Set());
+  expect(game.keys).toEqual(new Set(['ArrowRight']));
+  send('pad', null);
+});

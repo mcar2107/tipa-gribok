@@ -2,12 +2,38 @@ import '../src/main.ts';
 
 import { audioStatus } from '../src/audio.ts';
 import { send } from '../src/game/machine.ts';
+import { touchButtons } from '../src/game/screens.ts';
 import { game } from '../src/game/state.ts';
-import { g, screenEl } from '../src/render/canvas.ts';
+import { g, screenEl, view } from '../src/render/canvas.ts';
 import { draw } from '../src/render/scene.ts';
+
+// Keep Web Audio running for the playback checks, with no route to the speakers.
+window.AudioContext = class extends AudioContext {
+  constructor() {
+    super();
+    Object.defineProperty(this, 'destination', { value: this.createGain() });
+  }
+};
 
 const press = (code: string) => {
   return window.dispatchEvent(new KeyboardEvent('keydown', { code }));
+};
+
+const finger = (type: string, pointerId: number, key: string) => {
+  const button = touchButtons(view).find((button) => {
+    return button.key === key;
+  })!;
+  const rect = screenEl.getBoundingClientRect();
+
+  screenEl.dispatchEvent(
+    new PointerEvent(type, {
+      bubbles: true,
+      pointerType: 'touch',
+      pointerId,
+      clientX: rect.left + ((button.x + button.size / 2) * rect.width) / view.width,
+      clientY: rect.top + ((button.y + button.size / 2) * rect.height) / view.height,
+    })
+  );
 };
 
 const tick = (frames: number) => {
@@ -86,8 +112,20 @@ const smokeTest = async () => {
   check(audioStatus().activeTheme === 2, 'Return to fortress');
   send('pause');
   check(audioStatus().activeTheme === -1, 'Pause music');
+  send('start');
+  draw();
+  finger('pointerdown', 1, 'TouchRight');
+  finger('pointerdown', 2, 'TouchJump');
+  tick(15);
+  check(game.player.vx > 0 && game.player.vy < 0, 'Multi-touch jump');
+  finger('pointermove', 2, 'TouchDive');
+  check(game.player.diving, 'Slide to dive');
+  finger('pointercancel', 1, 'TouchRight');
+  finger('pointerup', 2, 'TouchDive');
+  check(!game.keys.size && !game.pointers.size, 'Touch cancellation');
+  send('pause');
 
-  return 'WebKit OK: canvas resizing, input, jump, dive, bonus, stomp, pause and four themes';
+  return 'WebKit OK: canvas resizing, keyboard, multi-touch, jump, dive, bonus, stomp, pause and four themes';
 };
 
 Object.assign(window, { smokeTest });

@@ -1,5 +1,6 @@
 import { gold, ink, pal, round, sin, W, white } from '../constants.ts';
 import { rules } from '../game/rules.ts';
+import { touchButtons } from '../game/screens.ts';
 import { game } from '../game/state.ts';
 
 import { background, block, flower, ground, sign } from './background.ts';
@@ -212,29 +213,83 @@ const keycap = (x: number, y: number, s: string) => {
   label(s, x + w / 2, y + 3, 1, ink, 'center', false);
 };
 
+const arrows = {
+  TouchLeft: '←',
+  TouchRight: '→',
+  TouchDive: '↓',
+  TouchJump: '↑',
+};
+
+export const touchControls = () => {
+  if (game.device !== 'touch') return;
+  g.save();
+
+  for (const { key, x, y, size } of touchButtons(view)) {
+    const pressed = game.keys.has(key);
+    const face = key === 'TouchJump' ? '#f94a28' : key === 'TouchDive' ? pal.t : pal.v;
+    const z = Math.floor(size / 11);
+    const top = y + (pressed ? 3 : 0);
+
+    g.globalAlpha = pressed ? 1 : 0.82;
+    bevel(x, top, size, size - (top - y), ink, 7);
+    bevel(x + 2, top + 2, size - 4, size - 7, pressed ? gold : face, 5);
+    box(x + 7, top + 2, size - 14, 2, pressed ? white : '#ffffff66');
+    label(
+      arrows[key],
+      x + size / 2,
+      top + (size - 7 * z) / 2 - 2,
+      z,
+      pressed ? ink : white,
+      'center',
+      false
+    );
+  }
+
+  g.restore();
+};
+
 export const controls = () => {
   const y = view.height - 31;
   const wrap = view.width < 420;
+  const pad = game.device === 'gamepad';
 
   g.save();
   g.translate(view.dx, 0);
+
+  if (game.device === 'touch') {
+    if (game.mode === 'title') {
+      bevel(135, y - 5, 242, 26, ink, 5);
+      keycap(145, y, '←');
+      keycap(162, y, '→');
+      label('БЕГ', 183, y + 4, 1, white, 'left', false);
+      keycap(218, y, '↓');
+      label('ПАДЕНИЕ', 239, y + 4, 1, white, 'left', false);
+      keycap(300, y, '↑');
+      label('ПРЫЖОК', 321, y + 4, 1, white, 'left', false);
+    }
+
+    g.restore();
+
+    return;
+  }
+
   if (wrap) {
     bevel(125, y - 25, 262, 46, ink, 5);
     g.translate(72, -20);
   } else bevel(55, y - 5, 402, 26, ink, 5);
-  keycap(64, y, '↓');
+  keycap(64, y, pad ? 'B' : '↓');
   label('ПАДЕНИЕ', 84, y + 4, 1, white, 'left', false);
   g.translate(38, 0);
   keycap(106, y, '←');
   keycap(123, y, '→');
   label('БЕГ', 144, y + 4, 1, white, 'left', false);
-  keycap(180, y, 'ПРОБЕЛ');
-  label('ПРЫЖОК', 232, y + 4, 1, white, 'left', false);
+  keycap(180, y, pad ? 'A' : 'ПРОБЕЛ');
+  label('ПРЫЖОК', pad ? 201 : 232, y + 4, 1, white, 'left', false);
   if (wrap) g.translate(-202, 20);
-  keycap(287, y, 'ESC');
+  keycap(pad ? 275 : 287, y, pad ? 'START' : 'ESC');
   label('ПАУЗА', 320, y + 4, 1, white, 'left', false);
-  keycap(365, y, 'M');
-  label('ЗВУК', 386, y + 4, 1, white, 'left', false);
+  keycap(365, y, pad ? 'LB' : 'M');
+  label('ЗВУК', pad ? 392 : 386, y + 4, 1, white, 'left', false);
   g.restore();
 };
 
@@ -399,17 +454,32 @@ export const overlay = () => {
     2,
     white
   );
-  button(256, 151, 174, '▶ ' + action);
+  const pad = game.device === 'gamepad';
+  const touch = game.device === 'touch';
+
+  button(256, 151, 174, (pad ? 'A ' : '▶ ') + action);
   if (game.mode === 'pause') {
     label(
-      'N  МУЗЫКА ' + (game.musicOff ? 'ВЫКЛ' : 'ВКЛ'),
+      (pad ? 'RB  ' : touch ? '' : 'N  ') + 'МУЗЫКА ' + (game.musicOff ? 'ВЫКЛ' : 'ВКЛ'),
       256,
       140,
       1,
       game.hover === 'music' ? gold : white
     );
-    label('R  ЗАНОВО', 199, 202, 1, game.hover === 'restart' ? gold : white);
-    label('В МЕНЮ', 324, 202, 1, game.hover === 'quit' ? gold : white);
+    label(
+      (pad ? 'X  ' : touch ? '' : 'R  ') + 'ЗАНОВО',
+      199,
+      202,
+      1,
+      game.hover === 'restart' ? gold : white
+    );
+    label(
+      (pad ? 'Y  ' : '') + 'В МЕНЮ',
+      324,
+      202,
+      1,
+      game.hover === 'quit' ? gold : white
+    );
   } else label('РЕКОРД ' + game.best, 256, 203, 1, gold);
   g.restore();
 };

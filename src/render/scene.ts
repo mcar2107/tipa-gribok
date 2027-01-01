@@ -10,7 +10,7 @@ import { background, block, flower, ground, river, scenery, sign } from './backg
 import { box, fitCanvas, g, label, oval, view } from './canvas.ts';
 import { drawCourse, gate } from './course.ts';
 import { bonusIcon, coin, hero, hp, rival, sparkle } from './sprites.ts';
-import { arrow, banner, controls, hud, overlay, title } from './ui.ts';
+import { arrow, banner, controls, hud, overlay, title, touchControls } from './ui.ts';
 
 const terrain = (camera: number) => {
   for (const [a, b, y] of game.level.land) {
@@ -160,7 +160,7 @@ const scene = () => {
 
 const screens: Record<Mode, (() => void)[]> = {
   title: [title],
-  play: [scene],
+  play: [scene, touchControls],
   pause: [scene, overlay],
   lost: [scene, overlay],
   win: [scene, overlay],

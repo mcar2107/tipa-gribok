@@ -1,16 +1,17 @@
 import { max } from '../constants.ts';
 
-import type { Action, Transitions } from './events.ts';
+import type { Action, Send, Transitions } from './events.ts';
 import { emit } from './events.ts';
 import { rules } from './rules.ts';
+import type { TouchKey } from './screens.ts';
 import { shortcut } from './screens.ts';
 import { game } from './state.ts';
 
 const keys = {
-  left: ['ArrowLeft', 'KeyA'],
-  right: ['ArrowRight', 'KeyD'],
-  jump: ['Space', 'ArrowUp', 'KeyW'],
-  dive: ['ArrowDown', 'KeyS'],
+  left: ['ArrowLeft', 'KeyA', 'TouchLeft', 'PadLeft'],
+  right: ['ArrowRight', 'KeyD', 'TouchRight', 'PadRight'],
+  jump: ['Space', 'ArrowUp', 'KeyW', 'TouchJump', 'PadJump'],
+  dive: ['ArrowDown', 'KeyS', 'TouchDive', 'PadDive'],
 };
 
 export const held = (action: keyof typeof keys) => {
@@ -59,7 +60,76 @@ const press: Action<'pointer'> = (send, command) => {
   if (command) send(command);
 };
 
+const setPointer = (send: Send, id: number, key?: TouchKey | '') => {
+  const previous = game.pointers.get(id);
+
+  if (previous === key) return;
+  if (key === undefined) game.pointers.delete(id);
+  else game.pointers.set(id, key);
+  if (previous && ![...game.pointers.values()].includes(previous)) send('up', previous);
+  if (key) send('down', key);
+};
+
+const touch: Action<'pointer'> = (send, _, id = 0, key) => {
+  setPointer(send, id, key || 'TouchJump');
+};
+
+const slide: Action<'slide'> = (send, id, key) => {
+  // A tap anywhere in the playfield holds jump even if the finger drifts.
+  if (!key && game.pointers.get(id) === 'TouchJump') return;
+  if (game.pointers.has(id)) setPointer(send, id, key);
+};
+
+const device: Action<'device'> = (_, device) => {
+  game.device = device;
+};
+
+const pad: Action<'pad'> = (send, next, focused = true) => {
+  // Keep the hardware snapshot across mode changes so held buttons cannot confirm twice.
+  const previous = game.padKeys;
+
+  game.padKeys = next;
+
+  if (previous) {
+    for (const code of previous) {
+      if (!next?.has(code)) send('up', code);
+    }
+  }
+
+  if (!next) {
+    if (game.device === 'gamepad' && game.mode === 'play') send('pause');
+
+    return;
+  }
+
+  if (!focused) return;
+  const mode = game.mode;
+
+  for (const code of next) {
+    if (previous?.has(code)) {
+      // A stick already tilted at confirmation should move the player on the next frame.
+      if (
+        mode === 'play' &&
+        (code === 'PadLeft' || code === 'PadRight') &&
+        !game.keys.has(code)
+      )
+        send('down', code);
+
+      continue;
+    }
+
+    send('device', 'gamepad');
+    send('unlock');
+    send('down', code);
+    if (game.mode !== mode) break;
+  }
+};
+
 export const input = {
+  device: [{ actions: [device] }],
+  pad: [{ actions: [pad] }],
+  slide: [{ from: 'play', actions: [slide] }],
+  lift: [{ actions: [setPointer] }],
   hover: [{ actions: [hover] }],
   pointer: [
     {
@@ -67,7 +137,7 @@ export const input = {
       when: (command) => {
         return !command;
       },
-      actions: [emit('down', 'Space'), emit('hover', '')],
+      actions: [touch, emit('hover', '')],
     },
     { actions: [press, emit('hover', '')] },
   ],

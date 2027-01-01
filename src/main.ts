@@ -1,23 +1,39 @@
 import { send } from './game/machine.ts';
 import { rules } from './game/rules.ts';
-import { buttonAt } from './game/screens.ts';
+import { buttonAt, touchAt } from './game/screens.ts';
 import { game } from './game/state.ts';
 import { screenEl, view } from './render/canvas.ts';
 import { draw } from './render/scene.ts';
 import { setMusic } from './audio.ts';
 import { min } from './constants.ts';
+import { readPad } from './gamepad.ts';
 import { tracks } from './soundtrack.ts';
 
-const actionAt = (e: PointerEvent) => {
+const defaultDevice = () => {
+  return matchMedia('(pointer: coarse)').matches ? 'touch' : 'keyboard';
+};
+
+const targetAt = (e: PointerEvent) => {
   const r = screenEl.getBoundingClientRect(),
     x = ((e.clientX - r.left) * view.width) / r.width,
     y = ((e.clientY - r.top) * view.height) / r.height;
 
-  return buttonAt(game.mode, x, y, view);
+  const command = buttonAt(game.mode, x, y, view);
+  const key = game.device === 'touch' && game.mode === 'play' ? touchAt(x, y, view) : '';
+
+  return { command, key } as const;
 };
 
 screenEl.onpointermove = (e) => {
-  send('hover', actionAt(e));
+  const { command, key } = targetAt(e);
+
+  if (game.device === 'touch' && game.pointers.has(e.pointerId)) {
+    send('slide', e.pointerId, key);
+
+    return;
+  }
+
+  send('hover', command);
   screenEl.style.cursor = game.hover ? 'pointer' : 'default';
 };
 
@@ -26,17 +42,24 @@ screenEl.onpointerleave = () => {
 };
 
 screenEl.onpointerdown = (e) => {
+  if (e.pointerType === 'touch') send('device', 'touch');
+  if (e.isTrusted) screenEl.setPointerCapture(e.pointerId);
+  const { command, key } = targetAt(e);
+
   send('unlock');
-  send('pointer', actionAt(e));
+  send('pointer', command, e.pointerId, key);
 };
 
-window.onpointerup = () => {
-  send('up', 'Space');
+const lift = (e: PointerEvent) => {
+  send('lift', e.pointerId);
 };
+
+window.onpointerup = window.onpointercancel = screenEl.onlostpointercapture = lift;
 
 window.onkeydown = (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   e.preventDefault();
+  send('device', 'keyboard');
   send('unlock');
   send('down', e.code, e.repeat);
 };
@@ -51,6 +74,13 @@ const onBlur = () => {
 
 window.onblur = onBlur;
 
+window.onfocus = () => {
+  // Ignore buttons pressed while animation frames were suspended in a background tab.
+  const pad = readPad();
+
+  if (pad) send('pad', pad, false);
+};
+
 document.onvisibilitychange = () => {
   if (document.hidden) onBlur();
 };
@@ -61,6 +91,12 @@ let last = 0,
 
 const loop = (stamp: number) => {
   const elapsed = min(0.08, (stamp - last) / 1000);
+  const pad = readPad();
+
+  if (pad || game.padKeys) {
+    send('pad', pad, document.hasFocus() && !document.hidden);
+    if (!pad && game.device === 'gamepad') send('device', defaultDevice());
+  }
 
   last = stamp;
   send('clock', elapsed);
@@ -98,6 +134,7 @@ if (previous) {
   last = previous.last;
   acc = previous.acc;
 } else {
+  send('device', defaultDevice());
   send('boot');
 }
 
