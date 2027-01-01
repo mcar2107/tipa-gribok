@@ -54,7 +54,13 @@ const lift = (e: PointerEvent) => {
   send('lift', e.pointerId);
 };
 
-window.onpointerup = window.onpointercancel = screenEl.onlostpointercapture = lift;
+window.onpointerup = (e) => {
+  // Touch and pen activate Web Audio on release, unlike a mouse press.
+  if (e.pointerType !== 'mouse') send('unlock');
+  lift(e);
+};
+
+window.onpointercancel = screenEl.onlostpointercapture = lift;
 
 window.onkeydown = (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;

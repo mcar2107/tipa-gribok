@@ -178,12 +178,31 @@ export const syncTrack = () => {
   musicNode.start(t, musicOffsets[theme]);
 };
 
+const useMediaVolume = () => {
+  try {
+    // iOS silences ambient Web Audio when the ringer is muted.
+    const session = 'audioSession' in navigator && navigator.audioSession;
+
+    if (session && typeof session === 'object' && 'type' in session) {
+      session.type = 'playback';
+    }
+  } catch {
+    // Web Audio can still work if the browser refuses the session type.
+  }
+};
+
 export const audioOn = () => {
   if (game.muted) return;
+  if (!audioCtx) useMediaVolume();
 
   try {
     audioCtx ??= new AudioContext();
-    if (audioCtx.state === 'suspended') void audioCtx.resume();
+
+    if (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted') {
+      void audioCtx.resume().catch(() => {
+        // A later user gesture can retry playback.
+      });
+    }
   } catch {
     // Keep playing if the browser cannot create an audio context.
   }

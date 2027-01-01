@@ -7,11 +7,23 @@ import { game } from '../src/game/state.ts';
 import { g, screenEl, view } from '../src/render/canvas.ts';
 import { draw } from '../src/render/scene.ts';
 
+let interrupted = false;
+
 // Keep Web Audio running for the playback checks, with no route to the speakers.
 window.AudioContext = class extends AudioContext {
   constructor() {
     super();
     Object.defineProperty(this, 'destination', { value: this.createGain() });
+  }
+
+  get state(): AudioContextState {
+    return interrupted ? 'interrupted' : super.state;
+  }
+
+  resume() {
+    interrupted = false;
+
+    return super.resume();
   }
 };
 
@@ -52,7 +64,14 @@ const smokeTest = async () => {
     'Canvas fills the window'
   );
   check(game.mode === 'title', 'Title');
+  const session = Reflect.get(navigator, 'audioSession') ?? { type: 'auto' };
+
+  if (!('audioSession' in navigator)) {
+    Object.defineProperty(navigator, 'audioSession', { value: session });
+  }
+
   press('Enter');
+  check(session.type === 'playback', 'Use media volume in silent mode');
   press('ArrowRight');
   press('Space');
   tick(40);
@@ -120,8 +139,12 @@ const smokeTest = async () => {
   check(game.player.vx > 0 && game.player.vy < 0, 'Multi-touch jump');
   finger('pointermove', 2, 'TouchDive');
   check(game.player.diving, 'Slide to dive');
+  // Simulate Safari blocking audio until a finger is lifted.
+  interrupted = true;
   finger('pointercancel', 1, 'TouchRight');
+  check(interrupted, 'Cancelled touch must not resume audio');
   finger('pointerup', 2, 'TouchDive');
+  check(!interrupted, 'Resume interrupted audio on touch release');
   check(!game.keys.size && !game.pointers.size, 'Touch cancellation');
   send('pause');
 
