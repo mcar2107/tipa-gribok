@@ -3,8 +3,8 @@ import { max } from '../constants.ts';
 import type { Action, Send, Transitions } from './events.ts';
 import { emit } from './events.ts';
 import { rules } from './rules.ts';
-import type { TouchKey } from './screens.ts';
-import { shortcut } from './screens.ts';
+import type { Contact } from './screens.ts';
+import { shortcut, slideContact } from './screens.ts';
 import { game } from './state.ts';
 
 const keys = {
@@ -60,24 +60,40 @@ const press: Action<'pointer'> = (send, command) => {
   if (command) send(command);
 };
 
-const setPointer = (send: Send, id: number, key?: TouchKey | '') => {
-  const previous = game.pointers.get(id);
+const setPointer = (send: Send, id: number, contact?: Contact) => {
+  const previous = game.pointers.get(id)?.key;
 
-  if (previous === key) return;
-  if (key === undefined) game.pointers.delete(id);
-  else game.pointers.set(id, key);
-  if (previous && ![...game.pointers.values()].includes(previous)) send('up', previous);
-  if (key) send('down', key);
+  if (contact) game.pointers.set(id, contact);
+  else game.pointers.delete(id);
+  if (previous === contact?.key) return;
+  if (
+    previous &&
+    ![...game.pointers.values()].some((other) => {
+      return other.key === previous;
+    })
+  )
+    send('up', previous);
+  if (contact?.key) send('down', contact.key);
 };
 
-const touch: Action<'pointer'> = (send, _, id = 0, key) => {
-  setPointer(send, id, key || 'TouchJump');
+const touch: Action<'pointer'> = (send, _, id = 0, contact) => {
+  if (contact?.kind === 'stick') {
+    for (const other of game.pointers.values()) {
+      if (other.kind === 'stick') return;
+    }
+  }
+
+  setPointer(
+    send,
+    id,
+    contact ?? { kind: 'click', x: 0, y: 0, offset: 0, key: 'TouchJump' }
+  );
 };
 
-const slide: Action<'slide'> = (send, id, key) => {
-  // A tap anywhere in the playfield holds jump even if the finger drifts.
-  if (!key && game.pointers.get(id) === 'TouchJump') return;
-  if (game.pointers.has(id)) setPointer(send, id, key);
+const slide: Action<'slide'> = (send, id, x, y) => {
+  const contact = game.pointers.get(id);
+
+  if (contact) setPointer(send, id, slideContact(contact, x, y));
 };
 
 const device: Action<'device'> = (_, device) => {

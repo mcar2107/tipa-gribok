@@ -1,41 +1,61 @@
-import { H, min, round, W } from '../constants.ts';
+import { abs, clamp, H, W } from '../constants.ts';
 import { viewport } from '../viewport.ts';
 
+import { rules } from './rules.ts';
 import type { Mode } from './types.ts';
 
 export type Command = 'go' | 'pause' | 'music' | 'sound' | 'restart' | 'quit';
 export type Device = 'keyboard' | 'touch' | 'gamepad';
-export type TouchKey = 'TouchLeft' | 'TouchRight' | 'TouchDive' | 'TouchJump';
-
-// Both the drawing and hit testing use canvas pixels. Split gaps between neighbours.
-export const touchButtons = ({ width, height }: ReturnType<typeof viewport>) => {
-  const size = min(58, round(height * 0.16), round(width * 0.17));
-  const edge = round(size * 0.35);
-  const y = height - size - round(size * (height > width ? 0.75 : 0.24));
-  const row: [TouchKey, number][] = [
-    ['TouchLeft', edge],
-    ['TouchRight', edge + size + 6],
-    ['TouchDive', width - edge - 2 * size - 6],
-    ['TouchJump', width - edge - size],
-  ];
-
-  return row.map(([key, x]) => {
-    return { key, x, y, size };
-  });
+export type Contact = {
+  /**
+   * Control assigned on press, even if the finger crosses the screen midpoint.
+   */
+  kind: 'stick' | 'swipe' | 'click';
+  /**
+   * Horizontal origin in CSS pixels relative to the playfield.
+   */
+  x: number;
+  /**
+   * Vertical origin in CSS pixels, updated at each turn of a swipe.
+   */
+  y: number;
+  /**
+   * Horizontal stick displacement in CSS pixels.
+   */
+  offset: number;
+  /**
+   * Virtual key held until the gesture changes or ends.
+   */
+  key: 'TouchLeft' | 'TouchRight' | 'TouchDive' | 'TouchJump' | '';
 };
 
-export const touchAt = (x: number, y: number, view: ReturnType<typeof viewport>) => {
-  for (const button of touchButtons(view)) {
-    if (
-      x >= button.x - 3 &&
-      x < button.x + button.size + 3 &&
-      y >= button.y - 6 &&
-      y < button.y + button.size + 6
-    )
-      return button.key;
+export const touchAt = (x: number, y: number, width: number): Contact => {
+  return { kind: x < width / 2 ? 'stick' : 'swipe', x, y, offset: 0, key: '' };
+};
+
+export const slideContact = (contact: Contact, x: number, y: number): Contact => {
+  const { deadZone, stickTravel, swipe } = rules.touch;
+  const dx = x - contact.x;
+
+  if (contact.kind === 'stick') {
+    const offset = clamp(dx, -stickTravel, stickTravel);
+
+    return {
+      ...contact,
+      offset,
+      key: abs(dx) < deadZone ? '' : dx < 0 ? 'TouchLeft' : 'TouchRight',
+    };
   }
 
-  return '';
+  if (contact.kind === 'click') return contact;
+  const dy = y - contact.y;
+
+  // Follow the leading edge so reversing a long swipe can dive immediately.
+  if ((contact.key === 'TouchJump' && dy < 0) || (contact.key === 'TouchDive' && dy > 0))
+    return { ...contact, x, y };
+  if (abs(dy) < swipe || abs(dy) <= abs(dx)) return contact;
+
+  return { ...contact, x, y, key: dy < 0 ? 'TouchJump' : 'TouchDive' };
 };
 
 // Closed intervals by default. Adjacent buttons can exclude a shared edge.

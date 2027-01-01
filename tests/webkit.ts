@@ -2,9 +2,8 @@ import '../src/main.ts';
 
 import { audioStatus } from '../src/audio.ts';
 import { send } from '../src/game/machine.ts';
-import { touchButtons } from '../src/game/screens.ts';
 import { game } from '../src/game/state.ts';
-import { g, screenEl, view } from '../src/render/canvas.ts';
+import { g, screenEl } from '../src/render/canvas.ts';
 import { draw } from '../src/render/scene.ts';
 
 let interrupted = false;
@@ -31,10 +30,7 @@ const press = (code: string) => {
   return window.dispatchEvent(new KeyboardEvent('keydown', { code }));
 };
 
-const finger = (type: string, pointerId: number, key: string) => {
-  const button = touchButtons(view).find((button) => {
-    return button.key === key;
-  })!;
+const finger = (type: string, pointerId: number, x: number, y: number) => {
   const rect = screenEl.getBoundingClientRect();
 
   screenEl.dispatchEvent(
@@ -42,8 +38,8 @@ const finger = (type: string, pointerId: number, key: string) => {
       bubbles: true,
       pointerType: 'touch',
       pointerId,
-      clientX: rect.left + ((button.x + button.size / 2) * rect.width) / view.width,
-      clientY: rect.top + ((button.y + button.size / 2) * rect.height) / view.height,
+      clientX: rect.left + x,
+      clientY: rect.top + y,
     })
   );
 };
@@ -133,19 +129,32 @@ const smokeTest = async () => {
   check(audioStatus().activeTheme === -1, 'Pause music');
   send('start');
   draw();
-  finger('pointerdown', 1, 'TouchRight');
-  finger('pointerdown', 2, 'TouchJump');
+  const left = screenEl.clientWidth / 4;
+  const right = left * 3;
+  const y = screenEl.clientHeight / 2;
+
+  finger('pointerdown', 1, left, y);
+  finger('pointerdown', 2, right, y);
+  tick(1);
+  check(game.player.on && !game.player.vx, 'Neutral touch');
+  finger('pointermove', 1, left + 32, y);
+  finger('pointermove', 2, right, y - 50);
   tick(15);
   check(game.player.vx > 0 && game.player.vy < 0, 'Multi-touch jump');
-  finger('pointermove', 2, 'TouchDive');
-  check(game.player.diving, 'Slide to dive');
+  finger('pointermove', 2, right, y - 15);
+  check(game.player.diving, 'Swipe down to dive');
   // Simulate Safari blocking audio until a finger is lifted.
   interrupted = true;
-  finger('pointercancel', 1, 'TouchRight');
+  finger('pointercancel', 1, left + 32, y);
   check(interrupted, 'Cancelled touch must not resume audio');
-  finger('pointerup', 2, 'TouchDive');
+  finger('pointerup', 2, right, y - 15);
   check(!interrupted, 'Resume interrupted audio on touch release');
   check(!game.keys.size && !game.pointers.size, 'Touch cancellation');
+  send('start');
+  finger('pointerdown', 3, right, y);
+  finger('pointerup', 3, right, y - 40);
+  tick(1);
+  check(game.player.vy < 0 && !game.keys.size, 'Flick without pointermove');
   send('pause');
 
   return 'WebKit OK: canvas resizing, keyboard, multi-touch, jump, dive, bonus, stomp, pause and four themes';

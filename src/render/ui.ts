@@ -1,10 +1,9 @@
 import { gold, ink, pal, round, sin, W, white } from '../constants.ts';
 import { rules } from '../game/rules.ts';
-import { touchButtons } from '../game/screens.ts';
 import { game } from '../game/state.ts';
 
 import { background, block, flower, ground, sign } from './background.ts';
-import { bevel, blit, box, g, label, layer, oval, view } from './canvas.ts';
+import { bevel, blit, box, g, label, layer, oval, screenEl, view } from './canvas.ts';
 import { gem } from './course.ts';
 import { bonusIcon, coin, hero, hp, marioIdle, rival, sparkle } from './sprites.ts';
 
@@ -213,39 +212,62 @@ const keycap = (x: number, y: number, s: string) => {
   label(s, x + w / 2, y + 3, 1, ink, 'center', false);
 };
 
-const arrows = {
-  TouchLeft: '←',
-  TouchRight: '→',
-  TouchDive: '↓',
-  TouchJump: '↑',
-};
-
 export const touchControls = () => {
   if (game.device !== 'touch') return;
-  g.save();
 
-  for (const { key, x, y, size } of touchButtons(view)) {
-    const pressed = game.keys.has(key);
-    const face = key === 'TouchJump' ? '#f94a28' : key === 'TouchDive' ? pal.t : pal.v;
-    const z = Math.floor(size / 11);
-    const top = y + (pressed ? 3 : 0);
+  const scale = view.width / screenEl.clientWidth;
 
-    g.globalAlpha = pressed ? 1 : 0.82;
-    bevel(x, top, size, size - (top - y), ink, 7);
-    bevel(x + 2, top + 2, size - 4, size - 7, pressed ? gold : face, 5);
-    box(x + 7, top + 2, size - 14, 2, pressed ? white : '#ffffff66');
-    label(
-      arrows[key],
-      x + size / 2,
-      top + (size - 7 * z) / 2 - 2,
-      z,
-      pressed ? ink : white,
-      'center',
-      false
-    );
+  for (const contact of game.pointers.values()) {
+    const x = round(contact.x * scale);
+    const y = round((contact.y * view.height) / screenEl.clientHeight);
+
+    if (contact.kind === 'swipe' && contact.key) {
+      const up = contact.key === 'TouchJump';
+
+      label(up ? '↑' : '↓', x, y + round((up ? -44 : 44) * scale) - 7, 2, gold);
+    }
+
+    if (contact.kind !== 'stick') continue;
+    const r = round(rules.touch.stickTravel * scale);
+    const knob = round(r * 0.55);
+    const cx = x + round(contact.offset * scale);
+
+    oval(x, y, r + knob, r + knob, '#28193366');
+    oval(x, y, r + knob - 2, r + knob - 2, '#392e6a66');
+    if (contact.offset >= 0) label('←', x - r, y - 7, 2, white);
+    if (contact.offset <= 0) label('→', x + r, y - 7, 2, white);
+
+    oval(cx, y, knob + 2, knob + 2, ink);
+    oval(cx, y, knob, knob, contact.key ? gold : pal.m);
+    oval(cx, y - 2, knob - 2, knob - 2, contact.key ? pal.l : pal.i);
+    if (contact.key)
+      label(contact.offset < 0 ? '←' : '→', cx, y - 7, 2, ink, 'center', false);
+  }
+};
+
+const touchHint = (y: number) => {
+  if (game.mode !== 'title') return;
+
+  if (view.height >= 500) {
+    const top = y - 78;
+
+    bevel(110, top, 292, 72, ink, 6);
+    box(255, top + 10, 2, 52, pal.v);
+    label('ДЖОЙСТИК', 183, top + 9, 2, gold);
+    label('← ВЛЕВО', 183, top + 30, 2);
+    label('→ ВПРАВО', 183, top + 49, 2);
+    label('СВАЙПЫ', 329, top + 9, 2, gold);
+    label('↑ ПРЫЖОК', 329, top + 30, 2);
+    label('↓ НЫРОК', 329, top + 49, 2);
+
+    return;
   }
 
-  g.restore();
+  bevel(105, y - 5, 302, 26, ink, 5);
+  label('СЛЕВА', 117, y + 4, 1, gold, 'left', false);
+  label('← БЕГ →', 154, y + 4, 1, white, 'left', false);
+  label('СПРАВА', 217, y + 4, 1, gold, 'left', false);
+  label('СВАЙП ↑ ПРЫЖОК  ↓ НЫРОК', 260, y + 4, 1, white, 'left', false);
 };
 
 export const controls = () => {
@@ -257,17 +279,7 @@ export const controls = () => {
   g.translate(view.dx, 0);
 
   if (game.device === 'touch') {
-    if (game.mode === 'title') {
-      bevel(135, y - 5, 242, 26, ink, 5);
-      keycap(145, y, '←');
-      keycap(162, y, '→');
-      label('БЕГ', 183, y + 4, 1, white, 'left', false);
-      keycap(218, y, '↓');
-      label('ПАДЕНИЕ', 239, y + 4, 1, white, 'left', false);
-      keycap(300, y, '↑');
-      label('ПРЫЖОК', 321, y + 4, 1, white, 'left', false);
-    }
-
+    touchHint(y);
     g.restore();
 
     return;

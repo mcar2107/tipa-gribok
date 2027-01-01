@@ -1,6 +1,6 @@
 import { levels } from './levels.ts';
 import { rules } from './rules.ts';
-import type { Command, Device, TouchKey } from './screens.ts';
+import type { Command, Contact, Device } from './screens.ts';
 import type {
   Collectible,
   Enemy,
@@ -70,7 +70,7 @@ class GameState {
   checkpoint: [number, number] = [this.player.x, this.player.y];
   keys = new Set<string>();
   device: Device = 'keyboard';
-  pointers = new Map<number, TouchKey | ''>();
+  pointers = new Map<number, Contact>();
   padKeys: Set<string> | null = null;
   jumpBuffer = 0;
   hover: Command | '' = '';

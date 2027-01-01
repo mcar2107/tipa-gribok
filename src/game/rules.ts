@@ -4,6 +4,8 @@ import { gold, pal } from '../constants.ts';
 export const rules = {
   step: 1 / 120,
   lives: 3,
+  // CSS pixels, independent of the canvas resolution.
+  touch: { deadZone: 9, stickTravel: 32, swipe: 20 },
   player: {
     spawnX: 57,
     halfWidth: 9,

@@ -13,27 +13,32 @@ const defaultDevice = () => {
   return matchMedia('(pointer: coarse)').matches ? 'touch' : 'keyboard';
 };
 
-const targetAt = (e: PointerEvent) => {
-  const r = screenEl.getBoundingClientRect(),
-    x = ((e.clientX - r.left) * view.width) / r.width,
-    y = ((e.clientY - r.top) * view.height) / r.height;
+const position = (e: PointerEvent) => {
+  const r = screenEl.getBoundingClientRect();
 
-  const command = buttonAt(game.mode, x, y, view);
-  const key = game.device === 'touch' && game.mode === 'play' ? touchAt(x, y, view) : '';
+  return {
+    x: e.clientX - r.left,
+    y: e.clientY - r.top,
+    width: r.width,
+    height: r.height,
+  };
+};
 
-  return { command, key } as const;
+const targetAt = ({ x, y, width, height }: ReturnType<typeof position>) => {
+  return buttonAt(game.mode, (x * view.width) / width, (y * view.height) / height, view);
 };
 
 screenEl.onpointermove = (e) => {
-  const { command, key } = targetAt(e);
+  const point = position(e);
 
-  if (game.device === 'touch' && game.pointers.has(e.pointerId)) {
-    send('slide', e.pointerId, key);
+  if (game.pointers.has(e.pointerId)) {
+    send('slide', e.pointerId, point.x, point.y);
 
     return;
   }
 
-  send('hover', command);
+  if (e.pointerType === 'touch') return;
+  send('hover', targetAt(point));
   screenEl.style.cursor = game.hover ? 'pointer' : 'default';
 };
 
@@ -44,10 +49,12 @@ screenEl.onpointerleave = () => {
 screenEl.onpointerdown = (e) => {
   if (e.pointerType === 'touch') send('device', 'touch');
   if (e.isTrusted) screenEl.setPointerCapture(e.pointerId);
-  const { command, key } = targetAt(e);
+  const point = position(e);
+  const contact =
+    e.pointerType === 'touch' ? touchAt(point.x, point.y, point.width) : undefined;
 
   send('unlock');
-  send('pointer', command, e.pointerId, key);
+  send('pointer', targetAt(point), e.pointerId, contact);
 };
 
 const lift = (e: PointerEvent) => {
@@ -57,6 +64,14 @@ const lift = (e: PointerEvent) => {
 window.onpointerup = (e) => {
   // Touch and pen activate Web Audio on release, unlike a mouse press.
   if (e.pointerType !== 'mouse') send('unlock');
+
+  // A fast flick may end before the browser delivers a move.
+  if (game.pointers.get(e.pointerId)?.kind === 'swipe') {
+    const { x, y } = position(e);
+
+    send('slide', e.pointerId, x, y);
+  }
+
   lift(e);
 };
 

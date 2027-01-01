@@ -6,7 +6,7 @@ import { currentHint } from '../src/game/hints.ts';
 import { levels } from '../src/game/levels.ts';
 import { send } from '../src/game/machine.ts';
 import { rules } from '../src/game/rules.ts';
-import { buttonAt } from '../src/game/screens.ts';
+import { buttonAt, touchAt } from '../src/game/screens.ts';
 import { game } from '../src/game/state.ts';
 
 const tick = (n: number) => {
@@ -584,44 +584,89 @@ test('a new final world takes its bonuses, gem count and arena from the level da
   }
 });
 
-test('two fingers run and jump independently, then slide to dive and turn', () => {
+test('two fingers run and jump independently, then swipe down to dive and turn', () => {
   send('start');
-  send('pointer', '', 1, 'TouchRight');
+  send('pointer', '', 1, touchAt(80, 250, 640));
+  send('slide', 1, 115, 250);
   tick(10);
-  send('pointer', '', 2, 'TouchJump');
+  send('pointer', '', 2, touchAt(580, 220, 640));
+  send('slide', 2, 580, 180);
   tick(12);
   expect(game.player.vx).toBeGreaterThan(0);
   expect(game.player.vy).toBeLessThan(0);
-  send('slide', 2, 'TouchDive');
+  send('slide', 2, 580, 120);
+  expect(game.jumpBuffer).toBeLessThanOrEqual(0);
+  send('slide', 2, 580, 150);
   expect(game.player.diving).toBe(true);
   send('lift', 2);
   expect(game.keys).toEqual(new Set(['TouchRight']));
-  send('slide', 1, 'TouchLeft');
+  send('slide', 1, 42, 250);
   tick(24);
   expect(game.player.vx).toBeLessThan(0);
-  send('slide', 1, '');
+  send('slide', 1, 80, 250);
   tick(24);
   expect(game.player.vx).toBe(0);
   send('lift', 1);
-  send('slide', 1, 'TouchRight');
+  send('slide', 1, 130, 250);
   expect(game.keys.size).toBe(0);
 });
 
-test('releasing a pointer preserves other fingers and physical keys', () => {
+test('taps and jitter stay neutral, and only the first left finger controls the stick', () => {
+  send('start');
+  send('pointer', '', 1, touchAt(90, 220, 640));
+  send('slide', 1, 93, 80);
+  send('pointer', '', 2, touchAt(500, 200, 640));
+  send('slide', 2, 499, 195);
+  send('lift', 2);
+  send('pointer', '', 3, touchAt(160, 200, 640));
+  send('slide', 3, 40, 200);
+  tick(5);
+  expect(game.player.on).toBe(true);
+  expect(game.player.vx).toBe(0);
+  expect(game.keys.size).toBe(0);
+  send('lift', 1);
+  send('pointer', '', 4, touchAt(200, 140, 640));
+  send('slide', 4, 180, 140);
+  expect(game.keys).toEqual(new Set(['TouchLeft']));
+});
+
+test('a quick swipe jumps short while a held swipe jumps high and a fresh swipe dives', () => {
+  send('start');
+  send('pointer', '', 1, touchAt(500, 260, 640));
+  send('slide', 1, 500, 205);
+  send('lift', 1);
+  tick(10);
+  const shortY = game.player.y;
+
+  send('start');
+  send('pointer', '', 2, touchAt(500, 260, 640));
+  send('slide', 2, 500, 205);
+  tick(10);
+  expect(game.player.y).toBeLessThan(shortY);
+  send('lift', 2);
+  send('pointer', '', 3, touchAt(500, 110, 640));
+  send('slide', 3, 500, 160);
+  expect(game.player.diving).toBe(true);
+});
+
+test('releasing a mouse click preserves a swipe and physical keys, pause clears both hands', () => {
   send('start');
   send('down', 'Space');
   send('pointer', '', 1);
-  send('pointer', '', 2, 'TouchJump');
+  expect(game.keys.has('TouchJump')).toBe(true);
+  send('pointer', '', 2, touchAt(500, 220, 640));
+  send('slide', 2, 500, 170);
   send('lift', 1);
   expect(game.keys).toEqual(new Set(['Space', 'TouchJump']));
   send('lift', 2);
   expect(game.keys).toEqual(new Set(['Space']));
-  send('pointer', '', 3, 'TouchRight');
-  send('pointer', 'pause', 4);
+  send('pointer', '', 3, touchAt(90, 220, 640));
+  send('slide', 3, 120, 220);
+  send('pointer', 'pause', 4, touchAt(620, 20, 640));
   expect(game.mode).toBe('pause');
   expect(game.pointers.size).toBe(0);
   send('go');
-  send('slide', 3, 'TouchLeft');
+  send('slide', 3, 50, 220);
   tick(1);
   expect(game.player.vx).toBe(0);
   expect(game.player.on).toBe(true);

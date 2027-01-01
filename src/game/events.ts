@@ -1,6 +1,6 @@
 import type { fx } from '../audio.ts';
 
-import type { Command, Device, TouchKey } from './screens.ts';
+import type { Command, Contact, Device } from './screens.ts';
 import type {
   Collectible,
   Enemy,
@@ -30,11 +30,11 @@ type Events = {
   /**
    * Press a button or tap the playfield.
    */
-  pointer: [command: Command | '', id?: number, key?: TouchKey | ''];
+  pointer: [command: Command | '', id?: number, contact?: Contact];
   /**
-   * Move a held finger between on-screen buttons.
+   * Move a held finger relative to the playfield in CSS pixels.
    */
-  slide: [id: number, key: TouchKey | ''];
+  slide: [id: number, x: number, y: number];
   /**
    * End or cancel a pointer contact.
    */
