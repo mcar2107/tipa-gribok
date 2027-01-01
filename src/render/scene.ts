@@ -4,7 +4,7 @@ import { send } from '../game/machine.ts';
 import { rules } from '../game/rules.ts';
 import { game } from '../game/state.ts';
 import type { Enemy, Level, Mode } from '../game/types.ts';
-import { cameraLeft } from '../viewport.ts';
+import { cameraLeft, cameraLift } from '../viewport.ts';
 
 import { background, block, flower, ground, river, scenery, sign } from './background.ts';
 import { box, fitCanvas, g, label, needsRotation, oval, view } from './canvas.ts';
@@ -152,6 +152,7 @@ const scene = () => {
   g.save();
   g.translate(0, view.top);
   background(camera);
+  g.translate(0, cameraLift(view, game.player.y));
   river();
   g.translate(
     -camera + (game.shake ? round(sin(game.time * 70) * 2) : 0),
@@ -179,7 +180,7 @@ const screens: Record<Mode, (() => void)[]> = {
 let lastScenery: Level['scenery'] | undefined;
 
 export const draw = () => {
-  if (fitCanvas() || lastScenery !== game.level.scenery) {
+  if (fitCanvas(game.mode) || lastScenery !== game.level.scenery) {
     scenery();
     lastScenery = game.level.scenery;
   }

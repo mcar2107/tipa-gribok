@@ -1,4 +1,4 @@
-import { gold, ink, pal, round, sin, W, white } from '../constants.ts';
+import { gold, H, ink, pal, round, sin, W, white } from '../constants.ts';
 import { rules } from '../game/rules.ts';
 import { game } from '../game/state.ts';
 
@@ -415,7 +415,7 @@ export const hud = (left: number) => {
   label(String(game.coins).padStart(2, '0'), 94, 14, 2, white, 'left', false);
 
   g.save();
-  if (view.width < W) g.translate(49, 30);
+  if (view.width < W && view.height >= H) g.translate(49, 30);
 
   if (game.player.shield) {
     bonusIcon(142, 21, 'shield');
@@ -453,10 +453,15 @@ export const hud = (left: number) => {
 
 export const banner = (s: string, y: number, col = white) => {
   const w = s.length * 6 + 17;
+  let x = view.dx + 256;
 
-  if (view.width < W) y += 30;
-  bevel(view.dx + 256 - w / 2, y, w, 21, ink, 4);
-  label(s, view.dx + 256, y + 7, 1, col, 'center', false);
+  if (view.width < W) {
+    if (view.height < H) x = view.width - 11 - w / 2;
+    else y += 30;
+  }
+
+  bevel(x - w / 2, y, w, 21, ink, 4);
+  label(s, x, y + 7, 1, col, 'center', false);
 };
 
 const prompts = {
@@ -477,10 +482,13 @@ export const overlay = () => {
 
   g.save();
   g.translate(view.dx, view.dy);
-  bevel(110, 53, 292, 186, ink, 8);
-  bevel(113, 56, 286, 177, '#f59a4c', 7);
-  bevel(115, 58, 282, 172, '#fff1a7', 6);
-  bevel(118, 61, 276, 166, '#392751', 5);
+  // Leave the music and sound buttons outside the panel on small phones.
+  const inset = view.height < H && view.width < 440 ? 30 : 0;
+
+  bevel(110 + inset, 53, 292 - 2 * inset, 186, ink, 8);
+  bevel(113 + inset, 56, 286 - 2 * inset, 177, '#f59a4c', 7);
+  bevel(115 + inset, 58, 282 - 2 * inset, 172, '#fff1a7', 6);
+  bevel(118 + inset, 61, 276 - 2 * inset, 166, '#392751', 5);
   const [heading, action] = prompts[game.mode];
 
   label(heading, 256, 80, 3, gold);

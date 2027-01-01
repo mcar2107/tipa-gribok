@@ -1,4 +1,5 @@
 import { ink, round, white } from '../constants.ts';
+import type { Mode } from '../game/types.ts';
 import { viewport } from '../viewport.ts';
 
 export const screenEl = document.querySelector('canvas')!;
@@ -13,8 +14,13 @@ g.imageSmoothingEnabled = false;
 
 export let view = viewport(screenEl.width, screenEl.height);
 
-export const fitCanvas = () => {
-  const next = viewport(screenEl.clientWidth, screenEl.clientHeight, touchScreen.matches);
+export const fitCanvas = (mode: Mode) => {
+  const next = viewport(
+    screenEl.clientWidth,
+    screenEl.clientHeight,
+    touchScreen.matches,
+    mode
+  );
 
   if (
     view.width === next.width &&
