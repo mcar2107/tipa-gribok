@@ -7,9 +7,46 @@ let audioCtx: AudioContext | undefined,
   startedAt = 0
 let musicData: string[] = [],
   musicLoading = false
-const musicBuffers: AudioBuffer[] = [],
+let musicBuffers: AudioBuffer[] = [],
   musicOffsets = [0, 0, 0, 0]
+
+if (import.meta.webpackHot) {
+  const playback = () => ({
+    audioCtx,
+    musicNode,
+    musicGain,
+    activeTheme,
+    startedAt,
+    musicData,
+    musicBuffers,
+    musicOffsets,
+  })
+  const previous = import.meta.webpackHot.data as ReturnType<typeof playback> | undefined
+  if (previous) {
+    ;({
+      audioCtx,
+      musicNode,
+      musicGain,
+      activeTheme,
+      startedAt,
+      musicData,
+      musicBuffers,
+      musicOffsets,
+    } = previous)
+  }
+  import.meta.webpackHot.dispose((data) => {
+    Object.assign(data, playback())
+    audioCtx = undefined
+  })
+}
+
 export function setMusic(tracks: string[]) {
+  if (musicData === tracks) return
+  musicNode?.stop()
+  musicNode = null
+  activeTheme = -1
+  musicBuffers = []
+  musicLoading = false
   musicData = tracks
 }
 export function toggleTrack() {
@@ -42,10 +79,12 @@ function loadTracks(audioCtx: AudioContext) {
   if (musicLoading) return
   musicLoading = true
   musicData.forEach((data, i) => {
+    if (musicBuffers[i]) return
     const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0))
     audioCtx
       .decodeAudioData(bytes.buffer)
       .then((buf) => {
+        if (musicData[i] !== data) return
         // Some WebKit decoders include MP3 priming and final frame padding.
         const frames = (i === 0 ? 48 : 32) * buf.sampleRate
         if (buf.length > frames) {

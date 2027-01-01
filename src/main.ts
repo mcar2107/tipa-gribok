@@ -66,6 +66,7 @@ window.onblur = onBlur
 document.onvisibilitychange = () => {
   if (document.hidden) onBlur()
 }
+let frame: number
 let last = 0,
   acc = 0
 function loop(stamp: number) {
@@ -78,10 +79,29 @@ function loop(stamp: number) {
     acc -= 1 / 120
   }
   draw()
-  requestAnimationFrame(loop)
+  frame = requestAnimationFrame(loop)
 }
-loadPreferences()
+
+const previous = import.meta.webpackHot?.data as
+  | { game: typeof game; last: number; acc: number }
+  | undefined
+if (previous) {
+  // Keep the new GameState prototype and the live references between players and platforms.
+  Object.assign(game, previous.game)
+  last = previous.last
+  acc = previous.acc
+} else {
+  loadPreferences()
+  menu()
+}
 setMusic(tracks)
-menu()
 draw()
-requestAnimationFrame(loop)
+frame = requestAnimationFrame(loop)
+
+if (import.meta.webpackHot) {
+  import.meta.webpackHot.accept()
+  import.meta.webpackHot.dispose((data) => {
+    cancelAnimationFrame(frame)
+    Object.assign(data, { game, last, acc })
+  })
+}
