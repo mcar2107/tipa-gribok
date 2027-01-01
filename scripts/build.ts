@@ -1,19 +1,40 @@
-import { build } from 'esbuild'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { rspack } from '@rspack/core'
+import { readFile } from 'node:fs/promises'
+import { config } from './rspack.ts'
 
 const smoke = process.argv.includes('--smoke')
-const result = await build({
-  entryPoints: [smoke ? 'tests/webkit.ts' : 'src/main.ts'],
-  bundle: true,
-  write: false,
-  format: 'iife',
-  target: 'safari15',
-  loader: { '.mp3': 'base64' },
-  charset: 'utf8',
-  minify: !smoke,
-})
 const template = await readFile('index.html', 'utf8')
-const script = result.outputFiles[0].text.replaceAll(/<\/script/gi, '<\\/script')
-const html = template.replace('/* GAME */', () => script)
-await mkdir('dist', { recursive: true })
-await writeFile(smoke ? 'dist/smoke.html' : 'dist/game.html', html)
+const marker = '<!-- GAME -->'
+if (!template.includes(marker)) throw new Error('Missing game placeholder in index.html')
+
+const compiler = rspack({
+  ...config,
+  mode: 'production',
+  entry: smoke ? './tests/webkit.ts' : config.entry,
+  optimization: { minimize: !smoke },
+  performance: false,
+})
+
+compiler.hooks.thisCompilation.tap('StandaloneHTML', (compilation) => {
+  compilation.hooks.processAssets.tap(
+    { name: 'StandaloneHTML', stage: rspack.Compilation.PROCESS_ASSETS_STAGE_SUMMARIZE },
+    () => {
+      const asset = compilation.getAsset('game.js')
+      if (!asset) throw new Error('Missing game.js in Rspack output')
+      const script = asset.source
+        .source()
+        .toString()
+        .replaceAll(/<\/script/gi, '<\\/script')
+      const html = template.replace(marker, () => '<script>' + script + '</script>')
+      compilation.emitAsset(smoke ? 'smoke.html' : 'game.html', new rspack.sources.RawSource(html))
+      compilation.deleteAsset(asset.name)
+    },
+  )
+})
+compiler.run((error, stats) => {
+  compiler.close((closeError) => {
+    if (error || closeError) throw error || closeError
+    if (stats?.hasErrors()) throw new Error(stats.toString('errors-only'))
+    console.log(stats?.toString('minimal'))
+  })
+})
