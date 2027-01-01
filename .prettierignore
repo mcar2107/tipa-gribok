@@ -2,5 +2,5 @@ node_modules
 dist
 outputs
 work
-package-lock.json
+pnpm-lock.yaml
 *.md

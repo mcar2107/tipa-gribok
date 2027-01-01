@@ -189,7 +189,7 @@ test('down is inert on land and dives during ascent, apex and descent', () => {
     jump();
     tick(n);
     assert(!game.player.on);
-    const y = game.player.y;
+    const y: number = game.player.y;
 
     send('down', 'ArrowDown');
     send('up', 'ArrowDown');

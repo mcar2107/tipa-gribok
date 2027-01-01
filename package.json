@@ -3,8 +3,9 @@
   "private": true,
   "type": "module",
   "version": "1.4.0",
+  "packageManager": "pnpm@12.31.0",
   "engines": {
-    "node": ">=22.18"
+    "node": ">=26.15.1"
   },
   "scripts": {
     "dev": "node scripts/dev.ts",
@@ -12,14 +13,14 @@
     "lint:fix": "eslint . --fix --max-warnings 0",
     "lint:format": "prettier --check .",
     "format": "prettier --write .",
-    "check": "npm run lint && tsc --noEmit",
-    "build": "npm run check && node scripts/build.ts",
-    "build:mac": "npm run build && bash scripts/macos.sh",
-    "test": "npm run check && npm run jest --",
-    "test:unit": "npm run jest -- tests/unit/",
-    "test:integration": "npm run jest -- --runTestsByPath tests/game.test.ts",
+    "check": "pnpm run lint && tsc --noEmit",
+    "build": "pnpm run check && node scripts/build.ts",
+    "build:mac": "pnpm run build && bash scripts/macos.sh",
+    "test": "pnpm run check && pnpm run jest",
+    "test:unit": "pnpm run jest tests/unit/",
+    "test:integration": "pnpm run jest --runTestsByPath tests/game.test.ts",
     "jest": "node --experimental-vm-modules node_modules/jest/bin/jest.js",
-    "test:mac": "npm run check && node scripts/build.ts --smoke && bash scripts/macos.sh test && dist/TipaSmoke.app/Contents/MacOS/TipaGribok"
+    "test:mac": "pnpm run check && node scripts/build.ts --smoke && bash scripts/macos.sh test && dist/TipaSmoke.app/Contents/MacOS/TipaGribok"
   },
   "jest": {
     "roots": [
@@ -37,7 +38,7 @@
     "@jest/globals": "30.5.2",
     "@rspack/core": "2.4.0",
     "@rspack/dev-server": "2.2.5",
-    "@types/node": "24.13.6",
+    "@types/node": "26.6.12",
     "eslint": "10.17.0",
     "eslint-config-prettier": "10.1.9",
     "eslint-plugin-jsdoc": "63.3.3",
