@@ -1,4 +1,5 @@
 import { abs, cos, gold, pal, round, sin, white } from '../constants.ts';
+import { drawGuides, editorView, syncEditor } from '../editor/editor.ts';
 import { currentHint } from '../game/hints.ts';
 import { send } from '../game/machine.ts';
 import { rules } from '../game/rules.ts';
@@ -65,10 +66,11 @@ const pickups = (camera: number) => {
 const opponents = (camera: number, left: Enemy[]) => {
   for (const b of left) {
     if (b.x < camera - 37 || b.x > camera + view.width + 37) continue;
-    oval(b.x, b.y, 9 * b.z, 2, '#27703f');
+    if (b.on) oval(b.x, b.y, 9 * b.z, 2, '#27703f');
+    else if (game.mode === 'editor') label('↓', b.x, b.y + 4, 2, gold);
 
-    if (b.boss && game.level.arena) {
-      if (b.charge > game.level.arena.attack[1]) label('!', b.x, b.y - 99, 2, gold);
+    if (b.arena) {
+      if (b.charge > b.arena.attack[1]) label('!', b.x, b.y - 99, 2, gold);
       for (let i = 0; i < b.maxHp; i++)
         hp(round(b.x) + i * 18 - (b.maxHp - 1) * 9 - 8, b.y - 76, i < b.hp);
     }
@@ -147,7 +149,10 @@ const worldLayers = [
 const scene = () => {
   const left = game.remaining;
   const { tutorial } = game.level;
-  const camera = cameraLeft(game.camera, game.player.x, game.worldWidth, view.width);
+  const camera =
+    game.mode === 'editor'
+      ? editorView()
+      : cameraLeft(game.camera, game.player.x, game.worldWidth, view.width);
 
   g.save();
   g.translate(0, view.top);
@@ -160,6 +165,7 @@ const scene = () => {
   );
   for (const layer of worldLayers) layer(camera, left);
   g.restore();
+  if (game.mode === 'editor') return drawGuides();
   hud(left.length);
 
   const hint = currentHint(left);
@@ -170,6 +176,7 @@ const scene = () => {
 
 const screens: Record<Mode, (() => void)[]> = {
   title: [title],
+  editor: [scene],
   play: [scene, touchControls],
   pause: [scene, overlay],
   lost: [scene, overlay],
@@ -180,12 +187,14 @@ const screens: Record<Mode, (() => void)[]> = {
 let lastScenery: Level['scenery'] | undefined;
 
 export const draw = () => {
+  syncEditor();
+
   if (fitCanvas(game.mode) || lastScenery !== game.level.scenery) {
     scenery();
     lastScenery = game.level.scenery;
   }
 
   send('sync');
-  if (needsRotation()) return rotatePrompt();
+  if (game.mode !== 'editor' && needsRotation()) return rotatePrompt();
   for (const layer of screens[game.mode]) layer();
 };

@@ -1,7 +1,9 @@
-import { abs, clamp, gold, marioHeight, max, min, pal, W } from '../constants.ts';
+import { abs, clamp, gold, H, marioHeight, max, min, pal, W } from '../constants.ts';
 
 import type { Action, Send, Transitions } from './events.ts';
 import { emit } from './events.ts';
+import { checkPlatforms } from './obstacles.ts';
+import { moveBody } from './physics.ts';
 import { rules } from './rules.ts';
 import { game, resetKeys } from './state.ts';
 import type { Enemy } from './types.ts';
@@ -12,23 +14,51 @@ const top = (enemy: Enemy) => {
   return enemy.y - marioHeight * enemy.z;
 };
 
-export const patrol: Action<'hazards'> = (send, prevY) => {
+export const patrol: Action<'move'> = (send) => {
+  for (const b of game.enemies) {
+    if (!b.hp) continue;
+    const prevY = b.y;
+    const prevX = b.x;
+
+    b.hit = max(0, b.hit - step);
+    const walking = b.hit <= stomp.resumeAt;
+
+    moveBody(send, b, prevY, walking ? b.v : 0);
+    checkPlatforms(send, b, prevY);
+
+    if (b.y > H + damage.pitDepth) {
+      send('enemyFall', b);
+      continue;
+    }
+
+    if (
+      walking &&
+      ((b.v < 0 && b.x <= Math.max(10, b.a)) ||
+        (b.v > 0 && b.x >= min(game.worldWidth - 12, b.b)))
+    ) {
+      if (prevX >= b.a && prevX <= b.b && !b.ride) b.x = clamp(b.x, b.a, b.b);
+      send('turn', b);
+    }
+  }
+};
+
+export const checkContacts: Action<'hazards'> = (send, prevY) => {
   const p = game.player;
 
   for (const b of game.enemies) {
     if (!b.hp) continue;
-    b.hit = max(0, b.hit - step);
-    if (b.hit > stomp.resumeAt) continue;
-    b.x += b.v * step;
-    if (b.x <= b.a || b.x >= b.b) send('turn', b);
-    if (abs(p.x - b.x) > 8 + 7 * b.z || p.y < top(b) || p.y - 19 >= b.y) continue;
+    if (
+      abs(p.x - b.x) > 8 + rules.enemy.halfWidth * b.z ||
+      p.y < top(b) ||
+      p.y - 19 >= b.y
+    )
+      continue;
     send('contact', b, prevY);
     if (game.mode !== 'play') return;
   }
 };
 
 const turn: Action<'turn'> = (_, b) => {
-  b.x = clamp(b.x, b.a, b.b);
   b.v *= -1;
 };
 
@@ -111,11 +141,7 @@ const knockBack = () => {
 };
 
 export const updateWaves = (send: Send) => {
-  const { arena } = game.level;
-  const boss = game.boss;
-
-  if (!arena || !boss) return;
-  send('charge', boss);
+  for (const b of game.enemies) if (b.hp && b.arena) send('charge', b);
 
   for (const s of game.shockwaves) {
     s.x += s.v * step;
@@ -130,7 +156,7 @@ export const updateWaves = (send: Send) => {
   }
 
   game.shockwaves = game.shockwaves.filter((s) => {
-    return !s.dead && s.x > arena.left && s.x < game.worldWidth;
+    return !s.dead && s.x > s.owner.arena!.left && s.x < game.worldWidth;
   });
 };
 
@@ -140,14 +166,32 @@ const resetCharge: Action<'charge'> = (_, boss) => {
 
 const fire: Action<'fire'> = (send, boss) => {
   send('burst', boss.x, boss.y - 6, pal.o, 10);
-  for (const v of game.level.arena!.waves)
-    game.shockwaves.push({ x: boss.x, y: boss.y - 7, v });
+  for (const v of boss.arena!.waves)
+    game.shockwaves.push({ owner: boss, x: boss.x, y: boss.y - 7, v });
+};
+
+const clearWaves = (_: Send, b: Enemy) => {
+  if (b.arena)
+    game.shockwaves = game.shockwaves.filter((wave) => {
+      return wave.owner !== b;
+    });
 };
 
 const hurt = [impact, loseLife, emit('fx', 'hurt'), protect];
 
 export const combat = {
   turn: [{ actions: [turn] }],
+  enemyFall: [
+    {
+      actions: [
+        (_, b) => {
+          b.hp = 0;
+          b.ride = null;
+        },
+        clearWaves,
+      ],
+    },
+  ],
   contact: [
     {
       when: (b) => {
@@ -184,7 +228,7 @@ export const combat = {
       },
       actions: [rebound, emit('fx', 'bounce'), awardHit],
     },
-    { actions: [rebound, emit('fx', 'bounce'), awardDefeat] },
+    { actions: [rebound, emit('fx', 'bounce'), awardDefeat, clearWaves] },
   ],
   damage: [
     {
@@ -217,23 +261,13 @@ export const combat = {
   charge: [
     {
       when: (b) => {
-        return !b.hp;
-      },
-      actions: [
-        () => {
-          game.shockwaves = [];
-        },
-      ],
-    },
-    {
-      when: () => {
-        return !game.battle;
+        return !b.hp || !b.arena || game.player.x <= b.arena.trigger;
       },
       actions: [resetCharge],
     },
     {
       when: (b) => {
-        return b.charge + step >= game.level.arena!.attack[0];
+        return b.charge + step >= b.arena!.attack[0];
       },
       actions: [
         resetCharge,

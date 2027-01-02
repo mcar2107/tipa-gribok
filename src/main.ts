@@ -1,3 +1,4 @@
+import { editorKey, motion, press, release } from './editor/editor.ts';
 import { send } from './game/machine.ts';
 import { rules } from './game/rules.ts';
 import { buttonAt, touchAt } from './game/screens.ts';
@@ -29,6 +30,7 @@ const targetAt = ({ x, y, width, height }: ReturnType<typeof position>) => {
 };
 
 screenEl.onpointermove = (e) => {
+  if (game.mode === 'editor') return motion(e);
   if (needsRotation()) return;
   const point = position(e);
 
@@ -48,6 +50,7 @@ screenEl.onpointerleave = () => {
 };
 
 screenEl.onpointerdown = (e) => {
+  if (game.mode === 'editor') return press(e);
   if (needsRotation()) return;
   if (e.pointerType === 'touch') send('device', 'touch');
   if (e.isTrusted) screenEl.setPointerCapture(e.pointerId);
@@ -60,10 +63,12 @@ screenEl.onpointerdown = (e) => {
 };
 
 const lift = (e: PointerEvent) => {
+  if (game.mode === 'editor') return release(e);
   send('lift', e.pointerId);
 };
 
 window.onpointerup = (e) => {
+  if (game.mode === 'editor') return release(e);
   if (needsRotation()) return;
   // Touch and pen activate Web Audio on release, unlike a mouse press.
   if (e.pointerType !== 'mouse') send('unlock');
@@ -81,6 +86,7 @@ window.onpointerup = (e) => {
 window.onpointercancel = screenEl.onlostpointercapture = lift;
 
 window.onkeydown = (e) => {
+  if (game.mode === 'editor') return editorKey(e);
   if (needsRotation() || e.metaKey || e.ctrlKey || e.altKey) return;
   e.preventDefault();
   send('device', 'keyboard');

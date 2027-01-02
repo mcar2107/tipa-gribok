@@ -5,6 +5,7 @@ import type {
   Collectible,
   Enemy,
   Ledge,
+  Level,
   Mode,
   Pad,
   Particle,
@@ -37,21 +38,38 @@ export const spawnPlayer = (y: number): Player => {
 class GameState {
   mode: Mode = 'title';
   stage = 0;
+  custom?: Level;
+  draftSaved = false;
   get level() {
-    return levels[this.stage];
+    return this.custom ?? levels[this.stage];
   }
   get worldWidth() {
     return this.level.land[this.level.land.length - 1][1];
   }
+  nearestBoss(boundary?: 'left' | 'trigger') {
+    let nearest: Enemy | undefined;
+
+    for (const enemy of this.enemies) {
+      if (
+        !enemy.hp ||
+        !enemy.arena ||
+        (boundary && this.player.x <= enemy.arena[boundary])
+      )
+        continue;
+      if (
+        !nearest ||
+        Math.abs(enemy.x - this.player.x) < Math.abs(nearest.x - this.player.x)
+      )
+        nearest = enemy;
+    }
+
+    return nearest;
+  }
   get boss() {
-    return this.enemies.find((enemy) => {
-      return enemy.boss;
-    });
+    return this.nearestBoss();
   }
   get battle() {
-    const arena = this.level.arena;
-
-    return arena && this.player.x > arena.trigger && this.boss?.hp ? arena : undefined;
+    return this.nearestBoss('trigger')?.arena;
   }
   get gateX() {
     return this.worldWidth - rules.gate.offset;
@@ -114,7 +132,7 @@ export const loadPreferences = () => {
 };
 
 export const save = () => {
-  game.best = Math.max(game.score, game.best);
+  if (!game.custom) game.best = Math.max(game.score, game.best);
 
   try {
     localStorage.setItem('boom.best', String(game.best));

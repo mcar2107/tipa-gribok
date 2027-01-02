@@ -348,6 +348,13 @@ export const title = () => {
         game.clock + i * 0.12
       );
   button(view.dx + 256, 137, 134, '▶ ИГРАТЬ');
+  const y = game.hover === 'edit' ? 178 : 180;
+
+  bevel(view.dx + 187, y - 2, 138, 31, ink, 4);
+  bevel(view.dx + 189, y, 134, 27, '#392e6a', 3);
+  bevel(view.dx + 189, y, 134, 23, '#6553aa', 3);
+  box(view.dx + 192, y, 128, 2, pal.m);
+  label('РЕДАКТОР', view.dx + 256, y + 5, 2);
   g.restore();
   g.save();
   g.translate(view.dx, view.top);
@@ -432,7 +439,15 @@ export const hud = (left: number) => {
   if (view.width < W) g.translate(-191, 30);
   else g.translate(view.dx, 0);
   bevel(202, 10, 108, 23, ink, 4);
-  label('МИР ' + (game.stage + 1), 211, 18, 1, white, 'left', false);
+  label(
+    game.custom ? 'ТЕСТ' : 'МИР ' + (game.stage + 1),
+    211,
+    18,
+    1,
+    white,
+    'left',
+    false
+  );
   g.drawImage(marioIdle, 0, 0, 15, 14, 255, 14, 15, 14);
   label(
     game.enemies.length - left + '/' + game.enemies.length,
@@ -472,7 +487,7 @@ const prompts = {
 };
 
 export const overlay = () => {
-  if (game.mode === 'title' || game.mode === 'play') return;
+  if (game.mode === 'title' || game.mode === 'play' || game.mode === 'editor') return;
   box(0, 0, view.width, view.height, 'rgba(22,13,53,.48)');
 
   if (game.mode === 'pause') {
@@ -489,7 +504,10 @@ export const overlay = () => {
   bevel(113 + inset, 56, 286 - 2 * inset, 177, '#f59a4c', 7);
   bevel(115 + inset, 58, 282 - 2 * inset, 172, '#fff1a7', 6);
   bevel(118 + inset, 61, 276 - 2 * inset, 166, '#392751', 5);
-  const [heading, action] = prompts[game.mode];
+  const [heading, action] =
+    game.custom && game.mode !== 'pause'
+      ? [game.mode === 'win' ? 'ПРОЙДЕНО!' : 'УПС!', 'В РЕДАКТОР']
+      : prompts[game.mode];
 
   label(heading, 256, 80, 3, gold);
   label(
@@ -519,12 +537,13 @@ export const overlay = () => {
       game.hover === 'restart' ? gold : white
     );
     label(
-      (pad ? 'Y  ' : '') + 'В МЕНЮ',
+      (pad ? 'Y  ' : touch || !game.custom ? '' : 'Q  ') +
+        (game.custom ? 'В РЕДАКТОР' : 'В МЕНЮ'),
       324,
       202,
       1,
       game.hover === 'quit' ? gold : white
     );
-  } else label('РЕКОРД ' + game.best, 256, 203, 1, gold);
+  } else label(game.custom ? 'ПРОБНЫЙ ЗАБЕГ' : 'РЕКОРД ' + game.best, 256, 203, 1, gold);
   g.restore();
 };

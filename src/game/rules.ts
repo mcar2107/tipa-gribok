@@ -22,6 +22,7 @@ export const rules = {
     fall: { gravity: 950, terminal: 540 },
     dive: { initial: 315, gravity: 2900, terminal: 760 },
   },
+  enemy: { halfWidth: 7 },
   damage: {
     shake: 0.2,
     shieldProtection: 1.4,

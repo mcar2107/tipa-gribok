@@ -1,13 +1,36 @@
-import { clamp, min, white } from '../constants.ts';
+import { clamp, marioHeight, min, white } from '../constants.ts';
 
 import type { Action, Send, Transitions } from './events.ts';
 import { emit } from './events.ts';
 import { held } from './input.ts';
 import { rules } from './rules.ts';
 import { game } from './state.ts';
+import type { Actor, Ground, Ledge } from './types.ts';
 
 const { step, player, brick } = rules;
-const { halfWidth, height } = player;
+
+const bodyHeight = (p: Actor) => {
+  return 'z' in p ? marioHeight * p.z : player.height;
+};
+
+const overGround = (x: number, [a, b]: Ground) => {
+  return x >= a - 6 && x <= b + 6;
+};
+
+const overBlocks = (x: number, halfWidth: number, { left, right }: Ledge) => {
+  return x + halfWidth > left && x - halfWidth < right;
+};
+
+export const onSolid = (x: number, y: number, halfWidth: number) => {
+  return (
+    game.level.land.some((ground) => {
+      return ground[2] === y && overGround(x, ground);
+    }) ||
+    game.ledges.some((row) => {
+      return row.top === y && overBlocks(x, halfWidth, row);
+    })
+  );
+};
 
 export const steer: Action<'tick'> = (send) => {
   const p = game.player;
@@ -34,21 +57,22 @@ const jump = () => {
   p.coyote = game.jumpBuffer = 0;
 };
 
-export const movePlayer: Action<'move'> = (send, prevY) => {
-  const p = game.player;
+export const moveBody = (send: Send, p: Actor, prevY: number, vx: number) => {
   const prevX = p.x;
+  const height = bodyHeight(p);
+  const halfWidth = 'z' in p ? rules.enemy.halfWidth * p.z : player.halfWidth;
 
-  p.x = clamp(p.x + p.vx * step, 10, game.worldWidth - 12);
+  p.x = clamp(p.x + vx * step + (p.ride?.dx ?? 0), 10, game.worldWidth - 12);
 
   for (const { left, right, top } of game.ledges) {
     if (prevY <= top || prevY - height >= top + brick.size) continue;
     if (prevX + halfWidth <= left && p.x + halfWidth > left)
-      send('wall', left - halfWidth);
+      send('wall', p, left - halfWidth);
     if (prevX - halfWidth >= right && p.x - halfWidth < right)
-      send('wall', right + halfWidth);
+      send('wall', p, right + halfWidth);
   }
 
-  const fall = p.diving ? player.dive : player.fall;
+  const fall = 'diving' in p && p.diving ? player.dive : player.fall;
 
   p.vy = min(fall.terminal, p.vy + fall.gravity * step);
   p.y += p.vy * step;
@@ -58,7 +82,7 @@ export const movePlayer: Action<'move'> = (send, prevY) => {
   for (const row of game.ledges) {
     const { left, right, top } = row;
 
-    if (p.x + halfWidth <= left || p.x - halfWidth >= right) continue;
+    if (!overBlocks(p.x, halfWidth, row)) continue;
 
     if (
       p.vy < 0 &&
@@ -71,24 +95,23 @@ export const movePlayer: Action<'move'> = (send, prevY) => {
         (right - left) / brick.size - 1
       );
 
-      send('brick', row, index);
-    } else if (p.vy >= 0 && prevY <= top && p.y >= top) send('land', top);
+      send('brick', p, row, index);
+    } else if (p.vy >= 0 && prevY <= top && p.y >= top) send('land', p, top);
   }
 
   for (const ground of game.level.land) {
-    const [a, b, y] = ground;
+    const y = ground[2];
 
-    if (p.x >= a - 6 && p.x <= b + 6 && prevY <= y && p.y >= y && p.vy >= 0)
-      send('land', y, ground);
+    if (overGround(p.x, ground) && prevY <= y && p.y >= y && p.vy >= 0)
+      send('land', p, y, ground);
   }
 };
 
-const land: Action<'land'> = (_, y, ground) => {
-  const p = game.player;
-
+const land: Action<'land'> = (_, p, y, ground) => {
   p.y = y;
   p.vy = 0;
   p.on = true;
+  if ('v' in p) return;
   p.auto = false;
   game.combo = 0;
   if (!ground) return;
@@ -97,10 +120,10 @@ const land: Action<'land'> = (_, y, ground) => {
   if (p.x >= a + 10 && p.x < b - 10) game.checkpoint = [a + min(40, (b - a) / 3), y];
 };
 
-const strike: Action<'brick'> = (send, row, index) => {
-  game.player.y = row.top + brick.size + height;
-  game.player.vy = 0;
-  game.player.auto = false;
+const strike: Action<'brick'> = (send, p, row, index) => {
+  p.y = row.top + brick.size + bodyHeight(p);
+  p.vy = 0;
+  if ('auto' in p) p.auto = false;
   row.hit = index;
   row.bump = brick.bump;
   send('reveal', row, index);
@@ -140,9 +163,10 @@ export const physics = {
   wall: [
     {
       actions: [
-        (_, x) => {
-          game.player.x = x;
-          game.player.vx = 0;
+        (send, p, x) => {
+          p.x = x;
+          if ('v' in p) send('turn', p);
+          else p.vx = 0;
         },
       ],
     },

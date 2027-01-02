@@ -1,9 +1,10 @@
 import { abs, gold, max, pal, sin } from '../constants.ts';
 
-import type { Action, Transitions } from './events.ts';
+import type { Action, Send, Transitions } from './events.ts';
 import { emit } from './events.ts';
 import { rules } from './rules.ts';
 import { game } from './state.ts';
+import type { Actor, Raft } from './types.ts';
 
 const { raft, spring, step } = rules;
 
@@ -12,7 +13,7 @@ export const moveRafts = () => {
     const old = r.x;
 
     r.x = r.home + r.amp * sin(game.time * raft.frequency + r.home);
-    if (game.player.ride === r) game.player.x += r.x - old;
+    r.dx = r.x - old;
 
     if (r.t > 0) {
       r.t += step;
@@ -23,18 +24,13 @@ export const moveRafts = () => {
   for (const s of game.pads) s.t = max(0, s.t - step);
 };
 
-export const checkPlatforms: Action<'move'> = (send, prevY) => {
-  const p = game.player;
+export const overRaft = (x: number, r: Raft) => {
+  return r.t < raft.collapse && abs(x - r.x) < r.w / 2 + 6;
+};
 
+export const checkPlatforms = (send: Send, p: Actor, prevY: number) => {
   for (const r of game.rafts)
-    if (
-      r.t < raft.collapse &&
-      abs(p.x - r.x) < r.w / 2 + 6 &&
-      prevY <= r.y &&
-      p.y >= r.y &&
-      p.vy >= 0
-    )
-      send('ride', r);
+    if (overRaft(p.x, r) && prevY <= r.y && p.y >= r.y && p.vy >= 0) send('ride', p, r);
 
   for (const s of game.pads)
     if (
@@ -44,27 +40,30 @@ export const checkPlatforms: Action<'move'> = (send, prevY) => {
       prevY <= s.y &&
       s.t <= 0
     )
-      send('spring', s);
+      send('spring', p, s);
 };
 
-const board: Action<'ride'> = (send, r) => {
-  send('land', r.y);
-  game.player.ride = r;
+const board: Action<'ride'> = (send, p, r) => {
+  send('land', p, r.y);
+  p.ride = r;
 };
 
-const crack: Action<'ride'> = (send, r) => {
+const crack: Action<'ride'> = (send, p, r) => {
   r.t = 0.001;
-  send('burst', game.player.x, r.y + 5, pal.b, 5);
+  send('burst', p.x, r.y + 5, pal.b, 5);
 };
 
-const launch: Action<'spring'> = (send, pad) => {
-  const p = game.player;
-
+const launch: Action<'spring'> = (send, p, pad) => {
   p.y = pad.y - spring.height;
   p.vy = spring.launch;
   p.on = false;
-  p.auto = true;
-  p.coyote = game.jumpBuffer = 0;
+  p.ride = null;
+
+  if ('auto' in p) {
+    p.auto = true;
+    p.coyote = game.jumpBuffer = 0;
+  }
+
   pad.t = spring.cooldown;
   send('burst', pad.x, pad.y - 10, gold);
 };
@@ -72,7 +71,7 @@ const launch: Action<'spring'> = (send, pad) => {
 export const obstacles = {
   ride: [
     {
-      when: (r) => {
+      when: (_, r) => {
         return r.kind === 'bridge' && !r.t;
       },
       actions: [board, emit('fx', 'hit'), crack],

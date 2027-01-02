@@ -1,6 +1,7 @@
 import '../src/main.ts';
 
 import { audioStatus } from '../src/audio.ts';
+import { emptyLevel, place } from '../src/editor/model.ts';
 import { send } from '../src/game/machine.ts';
 import { game } from '../src/game/state.ts';
 import { g, screenEl } from '../src/render/canvas.ts';
@@ -157,7 +158,57 @@ const smokeTest = async () => {
   check(game.player.vy < 0 && !game.keys.size, 'Flick without pointermove');
   send('pause');
 
-  return 'WebKit OK: canvas resizing, keyboard, multi-touch, jump, dive, bonus, stomp, pause and four themes';
+  send('menu');
+  press('KeyE');
+  draw();
+  check(game.mode === 'editor' && screenEl.clientHeight < innerHeight, 'Editor canvas');
+  const draft = emptyLevel();
+
+  place(draft, 'enemies', { x: 200, y: 232 });
+  place(draft, 'pit', { x: 200, y: 232 });
+  place(draft, 'arena', { x: 680, y: 232 });
+  place(draft, 'arena', { x: 1120, y: 232 });
+  send('layout', draft);
+  draw();
+
+  const touchMap = (type: string, x: number) => {
+    finger(
+      type,
+      11,
+      (x * screenEl.clientWidth) / screenEl.width,
+      (260 * screenEl.clientHeight) / screenEl.height
+    );
+  };
+
+  touchMap('pointerdown', 200);
+  touchMap('pointerup', 200);
+  touchMap('pointerdown', 232);
+  touchMap('pointermove', 276);
+  check(game.level.land[1][0] === 276, 'Resize gap');
+  touchMap('pointercancel', 276);
+  check(game.level.land[1][0] === 232 && game.level === draft, 'Cancel gap resize');
+  press('Escape');
+
+  document.querySelector<HTMLButtonElement>('#preview')!.click();
+  tick(2);
+  check(
+    game.mode === 'play' && game.level === draft && screenEl.clientHeight === innerHeight,
+    'Preview'
+  );
+  tick(60);
+  check(
+    game.remaining.length === 2 && !game.enemies[0].hp,
+    'Two bosses after creep falls'
+  );
+  press('Escape');
+  press('KeyQ');
+  draw();
+  check(game.mode === 'editor' && game.level === draft, 'Return to draft');
+  press('Escape');
+  draw();
+  check(game.mode === 'title' && !game.custom, 'Exit editor');
+
+  return 'WebKit OK: editor, preview, canvas resizing, keyboard, multi-touch, jump, dive, bonus, stomp, pause and four themes';
 };
 
 Object.assign(window, { smokeTest });

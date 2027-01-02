@@ -2,10 +2,12 @@ import type { fx } from '../audio.ts';
 
 import type { Command, Contact, Device } from './screens.ts';
 import type {
+  Actor,
   Collectible,
   Enemy,
   Ground,
   Ledge,
+  Level,
   Mode,
   Pad,
   Prize,
@@ -51,6 +53,22 @@ type Events = {
    * Return to the title screen.
    */
   menu: [];
+  /**
+   * Open the level editor from the title screen.
+   */
+  edit: [];
+  /**
+   * Rebuild the static scene from the edited layout.
+   */
+  layout: [level: Level];
+  /**
+   * Persist a completed edit.
+   */
+  saveDraft: [];
+  /**
+   * Play the draft from its starting position.
+   */
+  preview: [];
   /**
    * Start a new run.
    */
@@ -126,11 +144,11 @@ type Events = {
   /**
    * Resolve a horizontal wall contact.
    */
-  wall: [x: number];
+  wall: [actor: Actor, x: number];
   /**
    * Hit a brick from below.
    */
-  brick: [row: Ledge, index: number];
+  brick: [actor: Actor, row: Ledge, index: number];
   /**
    * Release the prize in a brick.
    */
@@ -138,15 +156,15 @@ type Events = {
   /**
    * Land on a solid surface.
    */
-  land: [y: number, ground?: Ground];
+  land: [actor: Actor, y: number, ground?: Ground];
   /**
    * Land on a floating platform.
    */
-  ride: [raft: Raft];
+  ride: [actor: Actor, raft: Raft];
   /**
    * Touch a spring.
    */
-  spring: [pad: Pad];
+  spring: [actor: Actor, pad: Pad];
   /**
    * Check whether a dive has ended.
    */
@@ -163,6 +181,10 @@ type Events = {
    * Change patrol direction.
    */
   turn: [enemy: Enemy];
+  /**
+   * Remove an opponent that fell below the world, without a stomp reward.
+   */
+  enemyFall: [enemy: Enemy];
   /**
    * Take damage from contact or falling.
    */

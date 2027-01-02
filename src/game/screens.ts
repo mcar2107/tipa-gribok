@@ -4,7 +4,8 @@ import { viewport } from '../viewport.ts';
 import { rules } from './rules.ts';
 import type { Mode } from './types.ts';
 
-export type Command = 'go' | 'pause' | 'music' | 'sound' | 'restart' | 'quit';
+export type Command =
+  'edit' | 'preview' | 'menu' | 'go' | 'pause' | 'music' | 'sound' | 'restart' | 'quit';
 export type Device = 'keyboard' | 'touch' | 'gamepad';
 export type Contact = {
   /**
@@ -78,12 +79,14 @@ const primary: Region = ['go', [166, 346], [146, 189]];
 const result = { keys: confirmKeys, buttons: [primary] };
 
 const screens: Record<Mode, Screen> = {
+  editor: { keys: { Escape: 'menu', KeyP: 'preview' }, buttons: [] },
   title: {
-    keys: confirmKeys,
+    keys: { ...confirmKeys, KeyE: 'edit' },
     buttons: [
       music,
       ['sound', [472, 512, '(]'], [0, 38, '[)'], 'topRight'],
       ['go', [186, 326], [132, 174]],
+      ['edit', [189, 323], [178, 208]],
     ],
   },
   play: {
@@ -127,8 +130,9 @@ const globalKeys: Partial<Record<string, Command>> = {
 export const shortcut = (mode: Mode, code: string) => {
   const keys = screens[mode].keys;
 
-  if (Object.prototype.hasOwnProperty.call(globalKeys, code)) return globalKeys[code];
   if (Object.prototype.hasOwnProperty.call(keys, code)) return keys[code];
+  if (mode !== 'editor' && Object.prototype.hasOwnProperty.call(globalKeys, code))
+    return globalKeys[code];
 };
 
 const contains = ([min, max, bounds = '[]']: Span, value: number) => {

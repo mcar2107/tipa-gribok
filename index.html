@@ -35,6 +35,313 @@
         touch-action: none;
         -webkit-touch-callout: none;
       }
+      #editor {
+        display: none;
+      }
+      body.editing {
+        display: grid;
+        grid-template:
+          'head head head' 66px
+          'palette scene inspector' minmax(0, 1fr)
+          'palette map inspector' 102px / 100px minmax(0, 1fr) 222px;
+        background: #19152e;
+        color: #fff9e7;
+        font:
+          600 14px/1.3 system-ui,
+          sans-serif;
+        color-scheme: dark;
+      }
+      .editing > canvas {
+        grid-area: scene;
+        min-width: 0;
+        min-height: 0;
+      }
+      .editing #editor {
+        display: contents;
+      }
+      #editor header,
+      #editor footer div,
+      #json-modal > div > div {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      #editor header {
+        grid-area: head;
+        background: #272044;
+        padding: 0 16px;
+        border-bottom: 3px solid #100f24;
+      }
+      #editor strong {
+        color: #ffda59;
+        font:
+          900 17px/1.3 system-ui,
+          sans-serif;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+      #editor header strong {
+        margin: 0 16px;
+      }
+      #editor button,
+      #editor select,
+      #editor .file,
+      #editor input:not([type='checkbox']) {
+        font: inherit;
+        padding: 8px 11px;
+        border: 2px solid #514578;
+        background: #38305a;
+        color: inherit;
+        border-radius: 7px;
+        cursor: pointer;
+        box-shadow: 0 3px #120e28;
+        min-height: 38px;
+      }
+      #editor input:not([type='checkbox']),
+      #editor textarea {
+        background: #1a162f;
+        cursor: text;
+        user-select: text;
+        -webkit-user-select: text;
+      }
+      #editor button:enabled:hover,
+      #editor select:hover,
+      #editor .file:hover {
+        border-color: #b8a8ff;
+        filter: brightness(1.15);
+      }
+      #editor button:disabled {
+        opacity: 0.42;
+        cursor: default;
+      }
+      #editor button:enabled:active {
+        transform: translateY(2px);
+        box-shadow: none;
+      }
+      #editor button.primary {
+        background: #66ebbc;
+        border-color: #a0ffda;
+        box-shadow: 0 3px #228e83;
+        color: #17132e;
+        font-weight: 850;
+        padding-inline: 18px;
+      }
+      #editor button.danger,
+      #editor .error {
+        color: #ff98a9;
+      }
+      #editor #templates {
+        width: 120px;
+      }
+      #editor #undo,
+      #editor #redo {
+        font: bold 23px/1 system-ui;
+        padding: 4px 10px;
+      }
+      #draft-state {
+        margin-left: auto;
+        color: #acdfd2;
+        font-size: 12px;
+        padding-right: 10px;
+      }
+      #palette,
+      #inspector {
+        background: #272044;
+        overflow: auto;
+        scrollbar-width: thin;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        padding: 16px;
+      }
+      #palette {
+        grid-area: palette;
+        padding: 8px;
+        gap: 4px;
+      }
+      #palette button {
+        background: transparent;
+        border-color: transparent;
+        box-shadow: none;
+        font-size: 11px;
+        padding: 3px 0;
+        flex: 1 0 49px;
+      }
+      #palette canvas {
+        width: 27px;
+        height: 27px;
+        margin: 0 auto 1px;
+      }
+      #palette [aria-pressed='true'] {
+        border-color: #ffd257;
+        background: #514078;
+        color: #ffe185;
+      }
+      #inspector {
+        grid-area: inspector;
+      }
+      #inspector label {
+        color: #c4badf;
+        font-size: 13px;
+      }
+      #inspector input,
+      #inspector select {
+        width: 100%;
+        display: block;
+        margin-top: 5px;
+        color: #fff9e7;
+      }
+      #inspector p,
+      #json-modal p {
+        color: #beb3d8;
+        line-height: 1.55;
+        font-size: 13px;
+        font-weight: 500;
+      }
+      #editor footer {
+        grid-area: map;
+        padding: 10px 12px 0;
+        min-width: 0;
+      }
+      #overview {
+        height: 50px;
+        background: #30284d;
+        cursor: ew-resize;
+      }
+      #editor footer div {
+        font-size: 12px;
+        color: #cfc6e9;
+        justify-content: space-between;
+        min-height: 38px;
+      }
+      #editor footer label {
+        white-space: nowrap;
+      }
+      #show-grid {
+        accent-color: #ffcd49;
+        vertical-align: middle;
+      }
+      #coords {
+        font: 12px monospace;
+        min-width: 100px;
+        text-align: right;
+        white-space: pre;
+      }
+      #json-modal:not([hidden]) {
+        position: fixed;
+        inset: 0;
+        background: #100c20bb;
+        display: grid;
+        place-items: center;
+        z-index: 2;
+        overflow: auto;
+      }
+      #json-modal > div {
+        width: min(600px, 96vw);
+        background: #272044;
+        border: 2px solid #645488;
+        border-radius: 12px;
+        padding: 20px;
+      }
+      #json-modal textarea {
+        display: block;
+        padding: 10px;
+        width: 100%;
+        height: 45vh;
+        resize: none;
+        border: 1px solid #645488;
+      }
+      #json-modal > div > div {
+        margin-top: 16px;
+        flex-wrap: wrap;
+      }
+      #editor #json-close {
+        margin-left: auto;
+      }
+      @media (max-width: 950px), (max-height: 660px) {
+        body.editing {
+          grid-template:
+            'head head' 48px
+            'palette palette' 56px
+            'scene inspector' minmax(0, 1fr)
+            'map inspector' 62px / minmax(0, 1fr) 170px;
+          font-size: 12px;
+        }
+        #editor header {
+          padding: 0 6px;
+          gap: 5px;
+        }
+        #editor header strong,
+        #draft-state,
+        #coords,
+        #inspector p {
+          display: none;
+        }
+        #editor #templates {
+          width: 102px;
+        }
+        #editor #undo {
+          margin-left: auto;
+        }
+        #editor button,
+        #editor select,
+        #editor button.primary,
+        #editor #undo,
+        #editor #redo {
+          padding: 4px 7px;
+          min-height: 32px;
+        }
+        #palette {
+          flex-direction: row;
+          padding: 0 4px;
+          gap: 2px;
+        }
+        #palette button {
+          flex-basis: 62px;
+          font-size: 10px;
+          padding: 1px;
+        }
+        #inspector {
+          padding: 8px;
+          gap: 8px;
+        }
+        #inspector strong {
+          font-size: 14px;
+        }
+        #editor footer {
+          padding: 3px 6px;
+        }
+        #editor footer div {
+          font-size: 10px;
+          min-height: 25px;
+        }
+        #overview {
+          height: 30px;
+        }
+      }
+      @media (max-aspect-ratio: 1/1) {
+        body.editing {
+          grid-template:
+            'head' 48px 'palette' 56px 'scene' minmax(0, 1fr)
+            'map' 70px 'inspector' 104px / 100%;
+        }
+        #inspector {
+          flex-direction: row;
+          align-items: center;
+        }
+        #inspector label {
+          min-width: 125px;
+        }
+        #inspector button {
+          white-space: nowrap;
+        }
+        #editor header {
+          overflow: auto;
+        }
+        #editor header button {
+          white-space: nowrap;
+        }
+      }
     </style>
   </head>
   <body>
@@ -43,6 +350,58 @@
       height="288"
       aria-label="Типа грибок. Стрелки — бег, пробел — прыжок, вниз — быстрое падение, Escape — пауза. На телефоне слева джойстик для бега, справа свайп вверх — прыжок, вниз — нырок. На геймпаде — крестовина, A, B и Start."
     ></canvas>
+    <section id="editor" aria-label="Редактор уровней">
+      <header>
+        <button id="editor-back">← Меню</button>
+        <strong>Редактор</strong>
+        <select id="templates" aria-label="Создать уровень">
+          <option value="" disabled selected>＋ Создать</option>
+          <option value="empty">Пустая карта</option>
+        </select>
+        <button id="json-open">JSON</button>
+        <span id="draft-state"></span>
+        <button id="undo" aria-label="Отменить" title="Отменить (Ctrl или ⌘ Z)">↶</button>
+        <button id="redo" aria-label="Повторить" title="Повторить (Ctrl или ⌘ Shift Z)">
+          ↷
+        </button>
+        <button id="preview" class="primary" title="Пробный забег (P)">▶ Играть</button>
+      </header>
+      <nav id="palette" aria-label="Инструменты"></nav>
+      <aside id="inspector"></aside>
+      <footer>
+        <canvas
+          id="overview"
+          width="1440"
+          height="84"
+          aria-label="Переход по карте"
+        ></canvas>
+        <div>
+          <label><input type="checkbox" id="show-grid" checked /> Сетка</label>
+          <span id="editor-help" role="status"></span>
+          <span id="coords"></span>
+        </div>
+      </footer>
+      <div id="json-modal" role="dialog" aria-label="Карта в JSON" hidden>
+        <div>
+          <strong>Карта в JSON</strong>
+          <p>Скачай текущую карту или вставь данные другой карты и нажми «Применить».</p>
+          <textarea id="json-text" aria-label="JSON уровня" spellcheck="false"></textarea>
+          <span id="json-error" class="error" role="alert"></span>
+          <div>
+            <button id="json-download">Скачать</button>
+            <label class="file"
+              >Открыть файл<input
+                id="json-file"
+                type="file"
+                accept=".json,application/json"
+                hidden
+            /></label>
+            <button id="json-close">Закрыть</button>
+            <button id="json-apply" class="primary">Применить</button>
+          </div>
+        </div>
+      </div>
+    </section>
     <!-- GAME -->
   </body>
 </html>

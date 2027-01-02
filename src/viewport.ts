@@ -10,6 +10,13 @@ export const viewport = (
   mode: Mode = 'play'
 ) => {
   const aspect = max(1, cssWidth) / max(1, cssHeight);
+
+  if (mode === 'editor') {
+    const width = max(1, round(H * aspect));
+
+    return { width, height: H, dx: 0, dy: 0, top: 0 };
+  }
+
   // Keep the full logo on the title screen, then zoom in for the run.
   const frameHeight = touch && aspect > 1 ? (mode === 'title' ? 260 : 216) : H;
   const frameWidth = round((frameHeight * W) / H);

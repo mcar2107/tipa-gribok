@@ -1,6 +1,6 @@
 import type { Track } from './music.ts';
 
-export type Mode = 'title' | 'play' | 'pause' | 'lost' | 'win' | 'clear';
+export type Mode = 'title' | 'editor' | 'play' | 'pause' | 'lost' | 'win' | 'clear';
 export type Bonus = 'shield' | 'wings';
 export type Ground = [left: number, right: number, top: number];
 
@@ -97,9 +97,9 @@ export type Level = {
    */
   tutorial?: [until: number, beforeX: number];
   /**
-   * Optional boss encounter at the end of the course.
+   * Independent boss encounters, each with its own patrol and attack settings.
    */
-  arena?: Arena;
+  arenas: Arena[];
   /**
    * Level name shown in the game.
    */
@@ -178,6 +178,10 @@ export type Pad = Point & {
 
 export type Raft = {
   /**
+   * Horizontal displacement in pixels during the current step.
+   */
+  dx: number;
+  /**
    * Full width of the landing surface in pixels.
    */
   w: number;
@@ -199,7 +203,21 @@ export type Raft = {
   t: number;
 } & Point;
 
+export type Actor = Player | Enemy;
+
 export type Enemy = {
+  /**
+   * Vertical velocity in pixels per second, negative when rising.
+   */
+  vy: number;
+  /**
+   * True while supported by terrain, blocks or a platform.
+   */
+  on: boolean;
+  /**
+   * Platform carrying this opponent during the next step.
+   */
+  ride: Raft | null;
   /**
    * Left patrol boundary.
    */
@@ -221,9 +239,9 @@ export type Enemy = {
    */
   hp: number;
   /**
-   * True for the arena opponent.
+   * Encounter settings for this opponent, absent for ordinary patrols.
    */
-  boss: boolean;
+  arena?: Arena;
   /**
    * Starting health before the first stomp.
    */
@@ -359,6 +377,10 @@ export type Popup = {
 } & Point;
 
 export type Wave = {
+  /**
+   * Source of this wave, which determines its range and lifetime.
+   */
+  owner: Enemy;
   /**
    * Horizontal velocity of the shockwave in pixels per second.
    */

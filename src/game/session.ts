@@ -1,67 +1,44 @@
-import { round } from '../constants.ts';
-
+import { spawnCoins } from './coins.ts';
+import { readDraft } from './draft.ts';
 import type { Action, Transitions } from './events.ts';
 import { emit } from './events.ts';
 import { levels } from './levels.ts';
+import { overRaft } from './obstacles.ts';
+import { onSolid } from './physics.ts';
 import { rules } from './rules.ts';
 import { game, loadPreferences, resetKeys, spawnPlayer } from './state.ts';
-import type { CoinPath, Enemy, Patrol } from './types.ts';
+import type { Arena, Enemy, Patrol } from './types.ts';
 
-const spawnEnemy = ([a, b, y, s]: Patrol, boss = false, hp = 1): Enemy => {
+const spawnEnemy = ([a, b, y, s]: Patrol, arena?: Arena): Enemy => {
+  const hp = arena?.hp ?? 1;
+  const z = arena ? 2 : 1;
+  const x = (a + b) / 2;
+  const ride =
+    game.rafts.find((r) => {
+      return r.y === y && overRaft(x, r);
+    }) ?? null;
+
   return {
-    x: (a + b) / 2,
+    x,
     a,
     b,
     y,
     s,
     v: -s,
+    vy: 0,
+    on: !!ride || onSolid(x, y, rules.enemy.halfWidth * z),
+    ride,
     hp,
     maxHp: hp,
-    boss,
-    z: boss ? 2 : 1,
+    arena,
+    z,
     hit: 0,
     charge: 0,
   };
 };
 
-const spawnCoins = ([x, y, count, kind, gapAfter]: CoinPath) => {
-  const { coin, player, spring, step } = rules;
-
-  if (kind === 'run') {
-    return Array.from({ length: count }, (_, i) => {
-      return { x: x + i * rules.brick.size, y: y - coin.rowHeight };
-    });
-  }
-
-  const pad = kind === 'spring';
-  const startX = pad ? x - spring.halfWidth : x;
-  const startY = (pad ? y - spring.height : y) - player.pickupOffset;
-  const { gravity } = player.fall;
-  // The simulation applies gravity before moving, shifting the apex half a step earlier.
-  const apex = -(pad ? spring.launch : player.jump) / gravity - step / 2;
-  const halfRange = player.speed * apex;
-  const gap = gapAfter ? 2 : 0;
-  const intervals = count - 1 + gap;
-  const spacing = Math.min(
-    coin.spacing,
-    (2 * (halfRange - coin.jumpInset)) / Math.max(1, intervals)
-  );
-
-  return Array.from({ length: count }, (_, i) => {
-    const slot = gapAfter && i >= gapAfter ? i + gap : i;
-    const dx = (slot - intervals / 2) * spacing;
-    const timeFromApex = dx / player.speed;
-
-    return {
-      x: round(startX + halfRange + dx),
-      y: round(startY + (gravity / 2) * (timeFromApex ** 2 - apex ** 2)),
-    };
-  });
-};
-
 const resetWorld = () => {
   const { level } = game;
-  const { arena } = level;
 
   game.score = game.enterScore;
   game.coins = game.enterCoins;
@@ -75,18 +52,18 @@ const resetWorld = () => {
     return { x, y, t: 0 };
   });
   game.rafts = level.floats.map(([x, y, w, amp, kind]) => {
-    return { x, y, w, home: x, amp, kind, t: 0 };
+    return { x, y, w, home: x, amp, kind, t: 0, dx: 0 };
   });
   game.jewels = level.jewels.map(([x, y]) => {
     return { x, y };
   });
-  game.enemies = level.enemies.map((patrol) => {
-    return spawnEnemy(patrol);
-  });
-  if (arena) game.enemies.push(spawnEnemy(arena.patrol, true, arena.hp));
   game.ledges = level.ledges.map(([left, top, n, kind]) => {
     return { left, right: left + n * rules.brick.size, top, used: false, kind, bump: 0 };
   });
+  game.enemies = level.enemies.map((patrol) => {
+    return spawnEnemy(patrol);
+  });
+  for (const arena of level.arenas) game.enemies.push(spawnEnemy(arena.patrol, arena));
   game.tokens = level.coinPaths.flatMap(spawnCoins);
   game.prizes = [];
   game.shockwaves = [];
@@ -101,11 +78,27 @@ const enter: Action<'load'> = (_, stage) => {
 };
 
 const firstWorld = () => {
+  game.custom = undefined;
   game.stage = 0;
 };
 
 const resetScore = () => {
   game.score = game.coins = 0;
+};
+
+const editing = () => {
+  return !!game.custom;
+};
+
+const openEditor = () => {
+  game.custom = readDraft() ?? JSON.parse(JSON.stringify(levels[0]));
+  game.enterScore = game.enterCoins = 0;
+  resetWorld();
+};
+
+const layout: Action<'layout'> = (_, level) => {
+  game.custom = level;
+  resetWorld();
 };
 
 const nextWorld: Action<'go'> = (send) => {
@@ -130,16 +123,24 @@ const complete = [awardLives, emit('save'), resetKeys, emit('fx', 'clear')];
 export const session = {
   boot: [{ actions: [loadPreferences, emit('menu')] }],
   menu: [{ to: 'title', actions: [firstWorld, resetKeys] }],
-  start: [{ actions: [resetScore, emit('load', 0), emit('fx', 'click')] }],
+  edit: [{ from: 'title', to: 'editor', actions: [openEditor] }],
+  layout: [{ from: 'editor', actions: [layout] }],
+  preview: [{ from: 'editor', to: 'play', actions: [resetWorld, emit('fx', 'click')] }],
+  start: [{ actions: [firstWorld, resetScore, emit('load', 0), emit('fx', 'click')] }],
   load: [{ to: 'play', actions: [enter, resetWorld] }],
   restart: [
     { from: 'pause', to: 'play', actions: [resetWorld] },
     { from: 'lost', to: 'play', actions: [resetWorld] },
   ],
-  quit: [{ from: 'pause', actions: [emit('save'), emit('menu')] }],
+  quit: [
+    { from: 'pause', when: editing, to: 'editor', actions: [resetWorld] },
+    { from: 'pause', actions: [emit('save'), emit('menu')] },
+  ],
   go: [
     { from: 'title', actions: [emit('start')] },
+    { from: 'win', when: editing, to: 'editor', actions: [resetWorld] },
     { from: 'win', actions: [emit('start')] },
+    { from: 'lost', when: editing, to: 'editor', actions: [resetWorld] },
     { from: 'lost', actions: [emit('restart')] },
     { from: 'clear', actions: [nextWorld] },
     resume,
@@ -150,6 +151,12 @@ export const session = {
     { actions: [resetKeys, emit('sync')] },
   ],
   finish: [
+    {
+      from: 'play',
+      when: editing,
+      to: 'win',
+      actions: [awardLives, resetKeys, emit('fx', 'clear')],
+    },
     { from: 'play', when: lastWorld, to: 'win', actions: complete },
     { from: 'play', to: 'clear', actions: complete },
   ],

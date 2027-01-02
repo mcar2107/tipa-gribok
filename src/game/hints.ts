@@ -17,7 +17,7 @@ const visible = ({ range: [left, right], until, unusedAt }: Hint) => {
 
 export const currentHint = (remaining: Enemy[]): Banner | undefined => {
   const { x } = game.player;
-  const { arena, hints, name } = game.level;
+  const { hints, name } = game.level;
 
   if (!remaining.length) return ['ВОРОТА ОТКРЫТЫ!  →', 49, true];
   if (
@@ -31,10 +31,10 @@ export const currentHint = (remaining: Enemy[]): Banner | undefined => {
   const hint = hints.find(visible);
 
   if (hint) return [hint.text ?? name, hint.y ?? 45, hint.highlight];
-  if (!arena || x <= arena.left) return;
-  const boss = game.boss;
+  const boss = game.nearestBoss('left');
+  const arena = boss?.arena;
 
-  if (!boss?.hp) return;
+  if (!boss || !arena) return;
   if (boss.charge > arena.attack[1]) return [arena.warning, 45, true];
 
   return [arena.hints[boss.hp - 1] ?? name, 49];

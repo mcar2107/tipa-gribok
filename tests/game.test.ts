@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 
 import { expect, test } from '@jest/globals';
 
+import { emptyLevel, place } from '../src/editor/model.ts';
 import { currentHint } from '../src/game/hints.ts';
 import { levels } from '../src/game/levels.ts';
 import { send } from '../src/game/machine.ts';
@@ -173,7 +174,7 @@ test('retry rolls back only the current world and restores its pickups', () => {
 test('the boss warning replaces the hit count until the attack fires', () => {
   send('start');
   send('load', 2);
-  const arena = game.level.arena!;
+  const arena = game.level.arenas[0];
   const boss = game.boss!;
 
   game.player.x = arena.trigger + 1;
@@ -601,13 +602,13 @@ test('a pickup pays once and a tenth coin restores a life or awards points', () 
 
 test('a new final world takes its bonuses, gem count and arena from the level data', () => {
   const original = levels[2];
-  const arena = original.arena!;
+  const arena = original.arenas[0];
   const index =
     levels.push({
       ...original,
       ledges: [[120, 165, 3, 'wings']],
       jewels: [[100, 222]],
-      arena: { ...arena, trigger: 98, attack: [1, 0.8], waves: [-100], hp: 2 },
+      arenas: [{ ...arena, trigger: 98, attack: [1, 0.8], waves: [-100], hp: 2 }],
       hints: [{ range: [0, 150], text: 'БОНУС', unusedAt: 120 }],
     }) - 1;
 
@@ -786,4 +787,248 @@ test('a held stick moves after Start without immediately pausing again', () => {
   send('pad', new Set());
   expect(game.keys).toEqual(new Set(['ArrowRight']));
   send('pad', null);
+});
+
+test('the editor freezes simulation and previews a separate, restartable world', () => {
+  send('menu');
+  send('pointer', buttonAt('title', 255, 191));
+  expect(game.mode).toBe('editor');
+  expect(game.level).not.toBe(levels[0]);
+  const custom = { ...levels[1], name: 'ПРОБА' };
+
+  send('layout', custom);
+  tick(50);
+  expect(game.time).toBe(0);
+  expect(game.rafts).toHaveLength(custom.floats.length);
+  send('down', 'KeyP');
+  send('down', 'ArrowRight');
+  tick(25);
+  expect(game.player.x).toBeGreaterThan(rules.player.spawnX);
+  send('down', 'Escape');
+  send('down', 'KeyR');
+  expect(game.player.x).toBe(rules.player.spawnX);
+  expect(game.level).toBe(custom);
+  send('pause');
+  send('down', 'KeyQ');
+  expect(game.mode).toBe('editor');
+  expect(game.level).toBe(custom);
+  send('down', 'Escape');
+  expect(game.mode).toBe('title');
+  send('go');
+  expect(game.level).toBe(levels[0]);
+});
+
+test('finishing a draft returns to editing instead of advancing or saving a record', () => {
+  send('menu');
+  send('down', 'KeyE');
+  const course = { ...levels[0], enemies: [] };
+  const record = game.best;
+
+  send('layout', course);
+  send('preview');
+  game.score = record + 500;
+  send('save');
+  expect(game.best).toBe(record);
+  game.player.x = game.gateX;
+  tick(1);
+  expect(game.mode).toBe('win');
+  expect(game.best).toBe(record);
+  send('go');
+  expect(game.mode).toBe('editor');
+  expect(game.level).toBe(course);
+  expect(game.score).toBe(0);
+  send('menu');
+});
+
+test('a failed preview offers the editor even when the spawn is unsafe', () => {
+  send('menu');
+  send('edit');
+  send('preview');
+  game.lives = 1;
+  game.player.y = 400;
+  tick(1);
+  expect(game.mode).toBe('lost');
+  send('go');
+  expect(game.mode).toBe('editor');
+  send('menu');
+});
+
+const preview = (level: ReturnType<typeof emptyLevel>) => {
+  send('menu');
+  send('edit');
+  send('layout', level);
+  send('preview');
+};
+
+test.each(['enemies', 'arena'] as const)(
+  'digging under %s makes it fall and unlocks the gate without a stomp',
+  (kind) => {
+    const level = emptyLevel();
+
+    place(level, kind, { x: 310, y: 232 });
+    place(level, 'pit', { x: 310, y: 232 });
+    preview(level);
+    const enemy = game.enemies[0];
+
+    tick(10);
+    expect(enemy.y).toBeGreaterThan(232);
+    expect(enemy.vy).toBeCloseTo(rules.player.fall.gravity * rules.step * 10);
+    expect(enemy.on).toBe(false);
+    tick(50);
+    expect(game.remaining).toHaveLength(0);
+    expect(game.score).toBe(0);
+    expect(game.lives).toBe(rules.lives);
+    expect(game.battle).toBeUndefined();
+    game.player.x = game.gateX;
+    tick(1);
+    expect(game.mode).toBe('win');
+    send('menu');
+  }
+);
+
+test('a patrol walks off a cliff and lands on lower ground without changing the checkpoint', () => {
+  const level = emptyLevel();
+
+  level.land = [
+    [0, 220, 232],
+    [244, 1536, 170],
+  ];
+  level.enemies = [[120, 410, 170, 100]];
+  preview(level);
+  tick(30);
+  const checkpoint = game.checkpoint;
+
+  tick(60);
+  expect(game.enemies[0].y).toBe(232);
+  expect(game.enemies[0].on).toBe(true);
+  expect(game.checkpoint).toEqual(checkpoint);
+  send('menu');
+});
+
+test('blocks support patrols and turn enemies that walk into their sides', () => {
+  const level = emptyLevel();
+
+  level.ledges = [[300, 210, 4, 'shield']];
+  level.enemies = [
+    [300, 410, 130, 20],
+    [320, 540, 232, 80],
+  ];
+  preview(level);
+  tick(60);
+  const [above, beside] = game.enemies;
+
+  expect(above.y).toBe(210);
+  expect(above.on).toBe(true);
+  expect(beside.v).toBe(80);
+  expect(beside.x).toBeGreaterThan(396);
+  send('menu');
+});
+
+test('a spring launches an enemy into the bonus brick without launching the player', () => {
+  const level = emptyLevel();
+
+  level.pads = [[300, 232]];
+  level.enemies = [[295, 305, 232, 10]];
+  level.ledges = [[264, 130, 3, 'shield']];
+  preview(level);
+  tick(1);
+  expect(game.enemies[0].vy).toBe(rules.spring.launch);
+  expect(game.player.auto).toBe(false);
+  tick(18);
+  expect(game.ledges[0].used).toBe(true);
+  expect(game.enemies[0].vy).toBeGreaterThanOrEqual(0);
+  expect(game.player.y).toBe(232);
+  expect(game.prizes).toHaveLength(1);
+  send('menu');
+});
+
+test('a moving platform carries a creep and a fragile bridge drops another into the pit', () => {
+  const level = emptyLevel();
+
+  level.land = [
+    [0, 200, 232],
+    [700, 1536, 232],
+  ];
+  level.floats = [
+    [310, 190, 96, 22, 'balloon'],
+    [560, 232, 72, 0, 'bridge'],
+  ];
+  level.enemies = [
+    [210, 410, 190, 5],
+    [510, 610, 232, 5],
+  ];
+  preview(level);
+  tick(1);
+  const [rider, walker] = game.enemies;
+
+  expect(rider.ride).toBe(game.rafts[0]);
+  const dx = rider.x - game.rafts[0].x;
+
+  expect(game.rafts[1].t).toBeGreaterThan(0);
+  tick(120);
+  expect(rider.x - game.rafts[0].x).toBeCloseTo(dx - 5);
+  expect(walker.ride).toBeNull();
+  expect(walker.y).toBeGreaterThan(232);
+  tick(30);
+  expect(game.remaining).toEqual([rider]);
+  send('menu');
+});
+
+test('boss triggers, charges, waves, music and defeats are independent', () => {
+  const level = emptyLevel();
+
+  place(level, 'arena', { x: 430, y: 232 });
+  place(level, 'arena', { x: 920, y: 232 });
+  const [a, b] = level.arenas;
+
+  a.hp = 1;
+  b.track = 'canyon';
+  b.waves = [122];
+  b.attack = [1, 0.8];
+  b.warning = 'БЕРЕГИСЬ!';
+  preview(level);
+  const [first, second] = game.enemies;
+
+  game.player.x = 300;
+  tick(3);
+  expect(first.charge).toBeGreaterThan(0);
+  expect(second.charge).toBe(0);
+  expect(game.battle).toBe(a);
+  game.player.x = 780;
+  first.charge = a.attack[0] - rules.step;
+  second.charge = 0.9;
+  tick(1);
+  expect(currentHint(game.remaining)?.[0]).toBe(b.warning);
+  expect(game.battle).toBe(b);
+  expect(game.shockwaves).toHaveLength(2);
+  tick(13);
+  expect(game.shockwaves).toHaveLength(3);
+  send('stomp', first);
+  expect(game.remaining).toEqual([second]);
+  expect(game.shockwaves).toHaveLength(1);
+  expect(game.shockwaves[0].owner).toBe(second);
+  expect(game.shockwaves[0].v).toBe(122);
+  expect(game.battle).toBe(b);
+  send('pause');
+  send('restart');
+  expect(game.remaining).toHaveLength(2);
+  expect(game.shockwaves).toHaveLength(0);
+  send('menu');
+});
+
+test('editor support updates immediately when a pit replaces the floor and a platform fills it', () => {
+  const level = emptyLevel();
+
+  place(level, 'enemies', { x: 270, y: 232 });
+  send('menu');
+  send('edit');
+  send('layout', level);
+  expect(game.enemies[0].on).toBe(true);
+  place(level, 'pit', { x: 270, y: 232 });
+  send('layout', level);
+  expect(game.enemies[0].on).toBe(false);
+  place(level, 'floats', { x: 270, y: 232 });
+  send('layout', level);
+  expect(game.enemies[0].ride).toBe(game.rafts[0]);
+  send('menu');
 });

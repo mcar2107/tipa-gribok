@@ -1,9 +1,23 @@
-import type { Level } from './types.ts';
+import type { Arena, Level } from './types.ts';
+
+export const castleArena: Arena = {
+  patrol: [2035, 2225, 232, 65],
+  hp: 3,
+  left: 1896,
+  trigger: 1900,
+  track: 'boss',
+  attack: [3.6, 2.8],
+  waves: [-145, 145],
+  hints: ['ЕЩЁ ОДИН ПРЫЖОК!', 'ЕЩЁ ДВА ПРЫЖКА!', 'ТРИ ПРЫЖКА НА МАРИО!'],
+  warning: 'ПЕРЕПРЫГНИ ОГОНЬ!',
+};
+
 export const levels: Level[] = [
   {
     name: 'ПРУЖИННЫЙ ЛУГ',
     scenery: 'meadow',
     track: 'meadow',
+    arenas: [],
     tutorial: [10, 360],
     hints: [
       {
@@ -67,6 +81,7 @@ export const levels: Level[] = [
     name: 'ВОЗДУШНЫЙ КАНЬОН',
     scenery: 'canyon',
     track: 'canyon',
+    arenas: [],
     hints: [
       { range: [0, 322], until: 6, y: 49 },
       { range: [315, 620], text: 'ПРЫГАЙ НА ПЛАТФОРМУ!' },
@@ -129,17 +144,7 @@ export const levels: Level[] = [
       { range: [315, 615], text: 'МОСТ РУШИТСЯ! БЕГИ!' },
       { range: [1190, 1300], text: 'ПРЫЖОК НА СТУПЕНЬ!' },
     ],
-    arena: {
-      patrol: [2035, 2225, 232, 65],
-      hp: 3,
-      left: 1896,
-      trigger: 1900,
-      track: 'boss',
-      attack: [3.6, 2.8],
-      waves: [-145, 145],
-      hints: ['ЕЩЁ ОДИН ПРЫЖОК!', 'ЕЩЁ ДВА ПРЫЖКА!', 'ТРИ ПРЫЖКА НА МАРИО!'],
-      warning: 'ПЕРЕПРЫГНИ ОГОНЬ!',
-    },
+    arenas: [castleArena],
     land: [
       [0, 390, 232],
       [642, 889, 232],

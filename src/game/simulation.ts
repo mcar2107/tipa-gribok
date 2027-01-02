@@ -1,11 +1,11 @@
 import { clamp, H, max, min, W } from '../constants.ts';
 
-import { patrol, updateWaves } from './combat.ts';
+import { checkContacts, patrol, updateWaves } from './combat.ts';
 import { animate } from './effects.ts';
 import type { Action, Transitions } from './events.ts';
 import { emit } from './events.ts';
 import { checkPlatforms, moveRafts } from './obstacles.ts';
-import { movePlayer, steer } from './physics.ts';
+import { moveBody, steer } from './physics.ts';
 import { checkCoins, checkJewels, movePrizes } from './rewards.ts';
 import { rules } from './rules.ts';
 import { game } from './state.ts';
@@ -77,8 +77,11 @@ export const simulation = {
     {
       from: 'play',
       actions: [
-        movePlayer,
-        checkPlatforms,
+        (send, prevY) => {
+          moveBody(send, game.player, prevY, game.player.vx);
+          checkPlatforms(send, game.player, prevY);
+        },
+        patrol,
         checkJewels,
         emit('endDive'),
         updateWaves,
@@ -96,7 +99,7 @@ export const simulation = {
       },
       actions: [emit('damage', 'fall')],
     },
-    { from: 'play', actions: [patrol, emit('progress')] },
+    { from: 'play', actions: [checkContacts, emit('progress')] },
   ],
   progress: [{ from: 'play', actions: [checkCoins, animate, follow, checkGate] }],
 } satisfies Partial<Transitions>;

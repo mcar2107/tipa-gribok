@@ -1,6 +1,7 @@
 import { audioOn, fx, syncTrack, toggleTrack } from '../audio.ts';
 import { cos, sin, white } from '../constants.ts';
 
+import { saveDraft } from './draft.ts';
 import type { Action, Transitions } from './events.ts';
 import { emit } from './events.ts';
 import { rules } from './rules.ts';
@@ -65,5 +66,6 @@ export const effects = {
   sound: [{ actions: [mute, emit('save'), emit('unlock'), emit('fx', 'click')] }],
   music: [{ actions: [toggleTrack] }],
   sync: [{ actions: [syncTrack] }],
+  saveDraft: [{ from: 'editor', actions: [saveDraft] }],
   save: [{ actions: [save] }],
 } satisfies Partial<Transitions>;
