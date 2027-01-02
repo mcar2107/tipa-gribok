@@ -2,7 +2,7 @@
   "name": "tipa-gribok",
   "private": true,
   "type": "module",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "packageManager": "pnpm@12.31.0",
   "engines": {
     "node": ">=26.15.1"
