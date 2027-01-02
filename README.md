@@ -84,7 +84,22 @@ open "dist/Типа грибок.app"
 
 Чтобы добавить событие, опишите его аргументы в `events.ts` и строку перехода в таблице соответствующей механики. TypeScript проверит наличие обработчика и типы аргументов. Сценарии в `tests/game.test.ts` используют тот же диспетчер без Canvas.
 
-## Проверки и версии
+## Релизы
+
+Пуш в `main` запускает тесты и сборку. [Сайт игры](https://mcar2107.pro/tipa-gribok/) обновляется только при публикации нового тега вида `vX.Y.Z`.
+
+Для выпуска из чистой, актуальной ветки `main` выполните следующие команды. Вместо `patch` можно указать `minor` или `major`.
+
+```sh
+pnpm version patch -m "chore(release): v%s"
+git push --atomic origin main "refs/tags/$(git describe --tags --exact-match)"
+```
+
+`pnpm version` обновляет `package.json`, создаёт коммит и тег. GitHub Actions сверяет тег с версией в `package.json`, запускает тесты и собирает игру. В [GitHub Releases](https://github.com/mcar2107/tipa-gribok/releases) появляются автономный `game.html` и архив `tipa-gribok-macos.zip` для Intel и Apple Silicon. Затем тот же HTML публикуется на GitHub Pages.
+
+В настройках окружения `github-pages` должен быть разрешён деплой для тегов `v*.*.*`. Если после выпуска упал только деплой, повторите в GitHub Actions задание `deploy`.
+
+## Проверки
 
 - `pnpm run lint` запускает ESLint для исходников, тестов и скриптов. `pnpm run lint:fix` применяет автоисправления.
 - `pnpm run lint:format` проверяет форматирование через Prettier, а `pnpm run format` применяет его.
@@ -95,6 +110,5 @@ open "dist/Типа грибок.app"
 - `pnpm test --coverage` дополнительно создаёт отчёт о покрытии в `outputs/coverage/`.
 - `pnpm run test:mac` запускает отдельную тестовую сборку WebKit. Окно закроется автоматически.
 - `git log --oneline --decorate` показывает историю. Тег `v1.3.0` отмечает исходную версию на JavaScript, `v1.4.0` — переход на TypeScript.
-- Номер версии приложения берётся из `package.json`. Для следующего релиза обновите поле `version` в этом файле и отметьте соответствующий коммит тегом `vX.Y.Z`.
 
 Сборка приложения использует локальную подпись ad hoc. Папки `dist/`, `outputs/`, `work/` и `node_modules/` исключены из Git.
